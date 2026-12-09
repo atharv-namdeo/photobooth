@@ -25,6 +25,16 @@ phones ─QR─► photobooth-peach-six.vercel.app ──redirect──► live 
 
 Keep the laptop plugged in and set **sleep = Never** (sleep kills the tunnel).
 
+## Shooting with the camera's own shutter (Sony α7C II, PC Remote)
+1. Install **Imaging Edge Desktop** (free, Sony) on the laptop.
+2. On the camera, set PC Remote **On**, connection **USB**, and the USB mode to **Remote Shooting / PC Remote** (not USB Streaming). Exact menu names vary by firmware.
+3. Set the still save destination to **PC + Camera** (the SD card keeps a backup) and the file format to **JPEG** (RAW+JPEG is fine; the gallery ignores .ARW; HEIF is not supported).
+4. In Imaging Edge **Remote**, set the save folder to `Pictures\PhotoSummit26` (the dashboard's **Folder** button opens it).
+5. Press the shutter. Each shot pops up on the dashboard ("Latest shot") and in the gallery within a few seconds, with the PhotoSummit frame + logo on the downloadable copy. The original file is untouched.
+
+One USB cable runs either webcam mode **or** PC Remote, not both. For a live view on the dashboard while shooting from the camera, add an HDMI capture card (camera HDMI → capture card → dashboard camera list).
+`FRAME_TETHER=off` in `.env` turns off the frame on camera-shutter photos.
+
 ## Setup on another laptop
 1. Install **Node.js 20+** and **cloudflared**: `winget install Cloudflare.cloudflared`
 2. `git clone https://github.com/atharv-namdeo/photobooth` and copy `.env` (holds `SITE_URL` and `BOOTH_KEY`) from the main laptop.

@@ -40,6 +40,15 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const SHARED_DIR = path.join(ROOT, 'public');           // theme.css + assets (also deployed to Vercel)
 const IMG_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const SIZES = { thumb: { edge: 520, q: 72 }, web: { edge: 2560, q: 86 } };
+// Photos that did NOT come from the dashboard (camera shutter / tether software) get the poster
+// frame + logo on their web copy. Originals are never modified. FRAME_TETHER=off disables.
+const FRAME_TETHER = process.env.FRAME_TETHER !== 'off';
+const STAMP = {
+  title: path.join(__dirname, 'stamp', 'title.png'),        // rendered at u = 100px
+  subtitle: path.join(__dirname, 'stamp', 'subtitle.png'),
+  logo: path.join(ROOT, 'public', 'assets', 'logo-stamp.png'),
+};
+const framed = (name) => FRAME_TETHER && !!sharp && !/^PS26_/.test(name);
 
 for (const d of [PHOTO_DIR, CACHE_DIR, TRASH_DIR]) fs.mkdirSync(d, { recursive: true });
 
@@ -76,7 +85,7 @@ async function waitStable(file) {
   return fsp.stat(file).catch(() => null);
 }
 
-function variantPath(name, kind) { return path.join(CACHE_DIR, `${kind}-${name}.jpg`); }
+function variantPath(name, kind) { return path.join(CACHE_DIR, `${kind === 'web' && framed(name) ? 'webf' : kind}-${name}.jpg`); }
 async function makeVariant(name, kind) {
   const src = path.join(PHOTO_DIR, name);
   if (!sharp) return src;
@@ -86,14 +95,52 @@ async function makeVariant(name, kind) {
     pending.set(out, (async () => {
       const tmp = out + '.tmp';
       const { edge, q } = SIZES[kind];
-      await sharp(src, { failOn: 'none' }).rotate()
-        .resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: q, mozjpeg: true }).toFile(tmp);
+      const base = sharp(src, { failOn: 'none' }).rotate()
+        .resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true });
+      if (kind === 'web' && framed(name)) {
+        const { data, info } = await base.toBuffer({ resolveWithObject: true });
+        await sharp(data).composite(await frameLayers(info.width, info.height)).jpeg({ quality: q, mozjpeg: true }).toFile(tmp);
+      } else {
+        await base.jpeg({ quality: q, mozjpeg: true }).toFile(tmp);
+      }
       await fsp.rename(tmp, out);
       return out;
     })().finally(() => pending.delete(out)));
   }
   return pending.get(out);
+}
+
+// Same geometry as drawPosterFrame() in dashboard.html (u = 1% of the short edge)
+async function frameLayers(w, h) {
+  const u = Math.min(w, h) / 100, inset = 3.2 * u, len = 9 * u, lw = Math.max(3, 0.75 * u);
+  const R = Math.round;
+  const pts = [
+    [inset, inset + len, inset, inset, inset + len, inset], [w - inset - len, inset, w - inset, inset, w - inset, inset + len],
+    [inset, h - inset - len, inset, h - inset, inset + len, h - inset], [w - inset - len, h - inset, w - inset, h - inset, w - inset, h - inset - len]];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient></defs>
+    <rect x="0" y="${R(h * 0.72)}" width="${w}" height="${R(h * 0.28) + 1}" fill="url(#g)"/>
+    ${pts.map(([a, b, c, d, e, f]) => `<path d="M${a} ${b}L${c} ${d}L${e} ${f}" fill="none" stroke="#d3212c" stroke-width="${lw}" stroke-linecap="square"/>`).join('')}
+  </svg>`;
+  const k = u / 100;                                  // stamp PNGs were rendered at u = 100px
+  const title = await sharp(STAMP.title).resize({ width: Math.max(1, R(4723 * k)) }).png().toBuffer({ resolveWithObject: true });
+  const sub = await sharp(STAMP.subtitle).resize({ width: Math.max(1, R(3727 * k)) }).png().toBuffer({ resolveWithObject: true });
+  const baseY = h - inset - 3.4 * u, x = R(inset + 3.2 * u);
+  const logoH = Math.max(1, R(11 * u));
+  const logo = await sharp(STAMP.logo).resize({ height: logoH }).png().toBuffer({ resolveWithObject: true });
+  const pad = R(2 * u);
+  // soft drop shadow: logo recoloured black at 55% alpha, padded, blurred
+  const shadow = await sharp(logo.data).ensureAlpha().linear([0, 0, 0, 0.55], [0, 0, 0, 0])
+    .extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .blur(Math.max(0.3, 0.8 * u)).png().toBuffer();
+  const lx = R(w - inset - 3.2 * u - logo.info.width), ly = R(inset + 3.2 * u);
+  return [
+    { input: Buffer.from(svg), top: 0, left: 0 },
+    { input: title.data, left: x, top: Math.max(0, R(baseY - 3.2 * u - title.info.height)) },
+    { input: sub.data, left: x, top: Math.max(0, R(baseY - sub.info.height)) },
+    { input: shadow, left: Math.max(0, lx - pad), top: Math.max(0, ly - pad + R(0.25 * u)) },
+    { input: logo.data, left: lx, top: ly },
+  ];
 }
 
 async function addPhoto(name, { announce = true } = {}) {

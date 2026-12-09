@@ -61,6 +61,14 @@
   }
   .vf .empty { position: absolute; inset: 0; display: none; place-content: center; text-align: center; gap: 14px; padding: 30px; }
   .vf.nocam .empty { display: grid; }
+  .vf .latest { position: absolute; inset: 0; display: none; place-items: center; padding: 18px; z-index: 2; }
+  .vf.nocam.has-latest .latest { display: grid; }
+  .vf.nocam.has-latest .empty { display: none; }
+  .vf .latest img { position: absolute; inset: 18px; width: calc(100% - 36px); height: calc(100% - 36px); object-fit: contain; filter: drop-shadow(0 20px 40px rgba(0,0,0,.6)); }
+  .vf .latest .tag { z-index: 1; }
+  .vf .latest .tag { position: absolute; left: 22px; top: 18px; background: var(--red); color: #fff; padding: 7px 12px; font-weight: 800; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; }
+  .vf .latest .tag.hot { animation: hot 1.2s ease-out; }
+  @keyframes hot { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
   .vf .empty .title { font-size: 28px; }
   .vf .empty p { margin: 0; color: var(--ink-2); max-width: 46ch; line-height: 1.6; }
 
@@ -144,10 +152,11 @@
     <div class="meta" id="camMeta"></div>
     <div class="count" id="count"></div>
     <div class="review" id="review"></div>
+    <div class="latest" id="latest"><span class="tag" id="latestTag">Latest shot</span><img id="latestImg" alt=""></div>
     <div class="empty">
       <div class="label">No camera</div>
       <div class="title" id="emptyTitle">Waiting for the camera…</div>
-      <p id="emptyMsg">Connect the camera over USB (webcam / UVC mode or a capture card) and allow camera access. Pick it from the Camera list on the right.</p>
+      <p id="emptyMsg">Connect the camera over USB (webcam / USB Streaming mode or a capture card) and allow camera access, or shoot with the camera's own shutter in PC Remote mode. Shots appear here automatically.</p>
     </div>
   </section>
 
@@ -266,7 +275,7 @@ async function startCamera(deviceId) {
     $('emptyTitle').textContent = lastErr?.name === 'NotAllowedError' ? 'Camera access blocked' : 'Camera not available';
     $('emptyMsg').textContent = lastErr?.name === 'NotAllowedError'
       ? 'Allow camera access in the browser address bar, then reload.'
-      : 'Is another app (Zoom, Imaging Edge, OBS) holding the camera? Close it, reconnect the USB cable and pick the camera again.';
+      : 'Shooting with the camera shutter (PC Remote)? That is fine: new shots appear here automatically. For live view, use USB Streaming mode or an HDMI capture card.';
     $('shutter').disabled = true;
     return;
   }
@@ -348,6 +357,24 @@ function drawPosterFrame(ctx, w, h) {
     ctx.drawImage(logo, w - inset - 3.2 * u - lw, inset + 3.2 * u, lw, lh);
   }
   ctx.restore();
+}
+
+// Camera-shutter / tether shots: flash + review on the booth screen, and keep the latest one up
+function setLatest(p, hot) {
+  if (!p) return;
+  $('latestImg').src = p.web;
+  vf.classList.add('has-latest');
+  const t = $('latestTag'); t.textContent = 'Latest shot · ' + fmtTime(p.time);
+  if (hot) { t.classList.remove('hot'); void t.offsetWidth; t.classList.add('hot'); }
+}
+function showCameraShot(p) {
+  shutterSound();
+  $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
+  if (!vf.classList.contains('nocam')) {           // live view running: play the review card
+    const img = new Image(); img.src = p.web;
+    img.onload = () => { $('review').innerHTML = ''; $('review').appendChild(img); setTimeout(() => { if ($('review').firstChild === img) $('review').innerHTML = ''; }, 2500); };
+  }
+  setLatest(p, true);
 }
 
 async function capture() {
@@ -447,6 +474,7 @@ function connectEvents() {
   es.addEventListener('photo', (e) => {
     const p = JSON.parse(e.data);
     if (photos.some((x) => x.name === p.name)) return;
+    if (!/^PS26_/.test(p.name)) showCameraShot(p);   // shot with the camera's own shutter
     photos.unshift(p); photos.sort((a, b) => b.time - a.time);
     const box = $('thumbs'); box.querySelector('.none')?.remove();
     box.prepend(thumbEl(p, true)); box.scrollLeft = 0;
@@ -467,7 +495,7 @@ setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString([], {
 (async () => {
   document.fonts?.load('40px Anton'); document.fonts?.load('700 20px "Plus Jakarta Sans"');
   photos = await (await fetch('/api/photos')).json();
-  renderStrip(); renderStats();
+  renderStrip(); renderStats(); setLatest(photos[0], false);
   connectEvents();
   loadInfo().catch(() => toast('Could not load QR', true));
   if (!navigator.mediaDevices?.getUserMedia) {
