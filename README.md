@@ -1,26 +1,34 @@
 # PhotoSummit'26 · Photo Booth
 
-Laptop dashboard drives the camera → every shot is saved to `photos/` → guests scan the QR and grab their pics live on their phones.
+A deployed website that turns **any laptop** into the booth:
 
-## Run (event day)
-1. Connect the laptop and guests to the **same Wi-Fi/hotspot**.
-2. Double-click `start.bat` (or `npm start`). Allow Node through Windows Firewall (**Private networks**) on first run.
-3. Dashboard opens at http://localhost:3000. Allow camera access, pick the camera, and put the QR on screen.
+- **`/booth`**: operator page (Chrome/Edge). Live camera, shutter, countdown, poster frame, QR code. Every shot is saved **full quality into a folder on that laptop**, and a web copy + thumbnail is uploaded to the gallery.
+- **`/`**: public gallery (the QR points here). Live updates, grouped by time, full-size download.
 
-| Page | Who | What |
-|---|---|---|
-| `http://localhost:3000` | Operator (laptop only) | Live viewfinder, shutter, countdown, QR, recent shots, remove bad shots |
-| `http://<laptop-ip>:3000/gallery` | Everyone (QR) | Live gallery, grouped by 15-min slots, full-res download |
+```
+camera ─USB─► laptop browser (/booth) ──► chosen folder on laptop (full-res originals)
+                                      └─► Vercel API ─► Supabase Storage ─► phones (/)
+```
 
-Shoot: **Space / Enter / presenter clicker**. `F` fullscreen, `G` thirds grid.
+The booth also **watches its folder**: any JPG/PNG/WebP that appears there (e.g. from Sony Imaging Edge / Lightroom tethering) gets uploaded too. Failed uploads retry automatically (offline-safe; the folder is the source of truth).
+
+## Event-day use (any laptop)
+1. Open `https://<your-site>/booth` in **Chrome or Edge**, enter the **booth key**.
+2. Click **Choose** under *Laptop folder* and pick or create a folder (e.g. `Pictures\PhotoSummit26`).
+3. Allow camera access, pick the camera, go fullscreen (`F`).
+4. Shoot with **Space / Enter / presenter clicker**. Keep the status chip **green (Synced)**.
+
+Remove a bad shot from the public gallery with ✕ on the recent strip (the laptop copy stays).
 
 ## Camera options
-- **USB webcam mode / capture card** (Sony Imaging Edge Webcam, HDMI→USB capture): pick it in the Camera list. Captures at the stream resolution (up to 4K).
-- **Tethered full-res shooting** (Imaging Edge Remote, Lightroom tether, etc.): point the tether software's save folder at `photos/` (or set `PHOTO_DIR`). Any JPG/PNG/WebP that lands there shows up in the gallery automatically.
+- **USB webcam mode / HDMI capture card**: pick it in the Camera list.
+- **Full-res tethering**: set the tether software's save folder to the same folder you picked on /booth.
 
-## Config (env vars)
-- `PORT` (default 3000)
-- `PHOTO_DIR` save folder (default `./photos`)
-- `PUBLIC_URL` override the QR link, e.g. a tunnel URL if the venue Wi-Fi blocks device-to-device traffic
+## Setup (once)
+1. Create a free Supabase project → copy **Project URL** and **service_role / secret key** into `.env` (see `.env.example`).
+2. `npm install && npm run setup` creates the public `photobooth` bucket.
+3. Deploy to Vercel and add env vars `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BOOTH_KEY` (optional `PUBLIC_URL`, `SUPABASE_BUCKET`).
 
-Removed shots go to `photos/.trash` (not deleted). Thumbnails/previews are cached in `photos/.cache`.
+Local dev: `npm run dev` → http://localhost:3000 (booth at /booth).
+
+Free-tier budget (Supabase): 1 GB storage, ~5 GB egress. Each shot is stored as ~1 MB web + ~80 KB thumb, so ~800 shots fit, and phones load thumbnails only until someone opens or saves a photo.

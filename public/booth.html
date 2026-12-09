@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PhotoSummit Booth</title>
+<link rel="icon" href="/assets/monogram.png">
+<link rel="stylesheet" href="/theme.css">
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  .app {
+    height: 100vh; display: grid; gap: 24px;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "top top" "vf side" "strip side";
+    padding: 26px 34px 24px;
+  }
+  .frame { position: fixed; inset: 12px; pointer-events: none; --cl: 46px; --cw: 3px; z-index: 50; }
+
+  .top { grid-area: top; display: flex; align-items: center; gap: 22px; }
+  .top img { width: 38px; height: auto; opacity: .9; }
+  .top .kicker { font-size: 11px; color: var(--ink-2); }
+  .top .grow { flex: 1; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--line); font-weight: 700; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .chip.ok .dot { background: #3ddc84; }
+  .chip.busy .dot { background: #ffb020; animation: blink 1s infinite; }
+  .chip.bad { border-color: var(--red); } .chip.bad .dot { background: var(--red-hot); animation: blink .8s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .iconbtn { background: none; border: 1px solid var(--line); padding: 7px 12px; cursor: pointer; font-weight: 700; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; }
+  .iconbtn:hover { border-color: var(--red); color: var(--red-hot); }
+
+  .vf { grid-area: vf; --cl: 54px; --cw: 4px; --ci: -10px; display: grid; place-items: center; background: rgba(0,0,0,.55); min-height: 0; }
+  .vf video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .vf.mirror video { transform: scaleX(-1); }
+  .vf .grid3 { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s;
+    background:
+      linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,255,255,.22) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.22) 0 calc(66.66% + .5px), transparent 0),
+      linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255,255,255,.22) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.22) 0 calc(66.66% + .5px), transparent 0); }
+  .vf.show-grid .grid3 { opacity: 1; }
+  .vf .meta { position: absolute; left: 18px; bottom: 14px; z-index: 4; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-2); text-shadow: 0 1px 3px #000; }
+  .vf .meta b { color: var(--red-hot); }
+  .vf .rec { position: absolute; right: 18px; top: 14px; z-index: 4; font-family: var(--display); font-size: 20px; letter-spacing: .06em; color: var(--ink); text-shadow: 0 1px 3px #000; }
+  .count { position: absolute; inset: 0; display: grid; place-items: center; z-index: 5; pointer-events: none;
+    font-family: var(--display); color: var(--red); font-size: min(46vh, 30vw); line-height: 1; text-shadow: 0 6px 40px rgba(0,0,0,.6); }
+  .count span { animation: tick 1s ease-out both; }
+  @keyframes tick { 0% { transform: scale(1.5); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(.85); opacity: 0; } }
+  .flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 40; }
+  .flash.go { animation: flash .55s ease-out; }
+  @keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+  .review { position: absolute; z-index: 6; inset: 6%; display: grid; place-items: center; pointer-events: none; }
+  .review img { max-width: 100%; max-height: 100%; border: 10px solid var(--ink); box-shadow: 0 30px 80px rgba(0,0,0,.7); animation: review 2.4s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes review {
+    0% { transform: scale(1.04) rotate(0); opacity: 0; }
+    10% { transform: scale(1) rotate(-1.5deg); opacity: 1; }
+    75% { transform: scale(1) rotate(-1.5deg); opacity: 1; }
+    100% { transform: translate(0, 60vh) scale(.2) rotate(-8deg); opacity: 0; }
+  }
+  .vf .empty { position: absolute; inset: 0; display: none; place-content: center; text-align: center; gap: 14px; padding: 30px; }
+  .vf.nocam .empty { display: grid; }
+  .vf .empty .title { font-size: 28px; }
+  .vf .empty p { margin: 0; color: var(--ink-2); max-width: 46ch; line-height: 1.6; }
+
+  .side { grid-area: side; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 6px; scrollbar-width: thin; }
+  .side .headline { font-size: 58px; white-space: nowrap; }
+  .side .title { font-size: 34px; margin-top: -6px; }
+  .qrwrap { display: flex; gap: 18px; align-items: center; }
+  .qr { --cl: 18px; --cw: 3px; --ci: -8px; background: #fff; padding: 12px; width: 178px; flex: none; min-height: 100px; }
+  .qr svg { display: block; width: 100%; height: auto; }
+  .qrtext .value { font-size: 19px; line-height: 1.3; margin: 6px 0 8px; }
+  .url { font-size: 12px; color: var(--ink-2); word-break: break-all; font-weight: 500; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .stats .value { font-size: 34px; line-height: 1.1; margin-top: 4px; }
+
+  .shutter-row { display: flex; align-items: center; gap: 20px; }
+  .shutter { width: 112px; height: 112px; border-radius: 50%; flex: none; cursor: pointer; border: 4px solid var(--ink); background: transparent; padding: 7px; transition: transform .12s; }
+  .shutter i { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--red); transition: background .15s, transform .15s; }
+  .shutter:hover i { background: var(--red-hot); }
+  .shutter:active { transform: scale(.95); }
+  .shutter[disabled] { opacity: .45; cursor: not-allowed; }
+  .shutter.busy i { transform: scale(.55); border-radius: 18%; }
+  .hint { font-size: 12px; color: var(--ink-2); line-height: 1.7; }
+  .hint kbd { font-family: var(--sans); font-weight: 700; font-size: 10px; letter-spacing: .1em; border: 1px solid var(--line); padding: 1px 6px; color: var(--ink); }
+
+  .folder { border: 1px solid var(--line); padding: 12px 14px; display: grid; gap: 8px; }
+  .folder.warn { border-color: var(--red); background: rgba(211,33,44,.08); }
+  .folder .row { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .folder .name { font-family: var(--serif); font-size: 18px; word-break: break-all; }
+  .folder .sub { font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+  .btn { background: var(--red); border: 0; color: #fff; padding: 9px 14px; cursor: pointer; font-weight: 800; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
+  .btn.ghost { background: none; border: 1px solid var(--line); color: var(--ink); }
+  .btn:hover { filter: brightness(1.15); }
+
+  .controls { display: grid; gap: 12px; }
+  .ctl { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 10px; }
+  .ctl .label { font-size: 10px; }
+  select { width: 100%; background: rgba(0,0,0,.5); border: 1px solid var(--line); padding: 8px 10px; font-size: 13px; border-radius: 0; }
+  .seg { display: flex; border: 1px solid var(--line); }
+  .seg button { flex: 1; background: none; border: 0; padding: 8px 0; cursor: pointer; font-weight: 700; font-size: 12px; letter-spacing: .06em; color: var(--ink-2); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--red); color: #fff; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tog { background: none; border: 1px solid var(--line); padding: 7px 11px; cursor: pointer; font-weight: 700; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+  .tog[aria-pressed="true"] { border-color: var(--red); color: var(--ink); box-shadow: inset 3px 0 0 var(--red); }
+
+  .strip { grid-area: strip; display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .strip .label { writing-mode: vertical-rl; transform: rotate(180deg); flex: none; font-size: 10px; }
+  .thumbs { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; flex: 1; padding: 4px 2px 8px; scrollbar-width: thin; }
+  .thumb { position: relative; flex: none; height: 92px; aspect-ratio: 3 / 2; background: #1b1b1b; border: 2px solid transparent; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+  .thumb.new { animation: pop .5s cubic-bezier(.2,1.4,.4,1); border-color: var(--red); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  .thumb .x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; background: rgba(0,0,0,.75); color: #fff; cursor: pointer; display: none; font-size: 14px; line-height: 1; }
+  .thumb:hover .x { display: block; }
+  .thumb .x:hover { background: var(--red); }
+  .strip .none { color: var(--muted); font-size: 13px; }
+
+  .toast { position: fixed; left: 50%; bottom: 30px; transform: translate(-50%, 30px); opacity: 0; transition: .25s; background: var(--ink); color: #111; font-weight: 700; padding: 10px 18px; z-index: 60; font-size: 13px; max-width: 80vw; }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+  .toast.err { background: var(--red); color: #fff; }
+
+  /* key gate */
+  .gate { position: fixed; inset: 0; z-index: 80; display: none; place-items: center; background: rgba(5,5,5,.92); }
+  .gate.open { display: grid; }
+  .gate form { --cl: 26px; --cw: 3px; --ci: -12px; width: min(420px, 90vw); display: grid; gap: 14px; padding: 30px; background: var(--bg-2); }
+  .gate .headline { font-size: 46px; }
+  .gate input { background: #000; border: 1px solid var(--line); padding: 14px; font: 700 20px var(--sans); letter-spacing: .2em; color: var(--ink); text-transform: uppercase; }
+  .gate p { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+  .gate .err { color: var(--red-hot); font-weight: 700; min-height: 1em; }
+
+  @media (max-height: 820px) { .side .title { font-size: 28px; } .stats .value { font-size: 28px; } .shutter { width: 96px; height: 96px; } .qr { width: 150px; } }
+  @media (max-width: 1100px) { .app { grid-template-columns: 1fr 340px; } .side .headline { font-size: 46px; } .qr { width: 140px; } }
+</style>
+</head>
+<body>
+<div class="poster-bg"></div>
+<div class="frame corners"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div>
+<div class="flash" id="flash"></div>
+
+<main class="app">
+  <header class="top">
+    <img src="/assets/monogram.png" alt="">
+    <div class="kicker">Office of Students' Welfare<br>The Photography Club presents</div>
+    <div class="grow"></div>
+    <span class="chip" id="syncChip" title="Cloud upload status"><i class="dot"></i><span id="syncText">Starting</span></span>
+    <button class="iconbtn" id="openGallery" title="Open public gallery">Gallery ↗</button>
+    <button class="iconbtn" id="fsBtn" title="Fullscreen (F)">Fullscreen</button>
+  </header>
+
+  <section class="vf corners" id="vf" aria-label="Camera viewfinder">
+    <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+    <video id="video" autoplay playsinline muted></video>
+    <div class="grid3"></div>
+    <div class="rec" id="clock"></div>
+    <div class="meta" id="camMeta"></div>
+    <div class="count" id="count"></div>
+    <div class="review" id="review"></div>
+    <div class="empty">
+      <div class="label">No camera</div>
+      <div class="title" id="emptyTitle">Waiting for the camera…</div>
+      <p id="emptyMsg">Connect the camera over USB (webcam mode or a capture card) and allow camera access. Pick it from the Camera list on the right.</p>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div>
+      <h1 class="headline">Photosummit’26</h1>
+      <p class="title">Photo Booth</p>
+    </div>
+    <hr class="rule">
+    <div class="qrwrap">
+      <div class="qr corners" id="qr"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div>
+      <div class="qrtext">
+        <div class="label">Scan for your photos</div>
+        <div class="value">Point your phone camera here. Tap to save.</div>
+        <div class="url" id="url">…</div>
+      </div>
+    </div>
+    <hr class="rule">
+    <div class="stats">
+      <div><div class="label">In gallery</div><div class="value" id="statCount">0</div></div>
+      <div><div class="label">Last shot</div><div class="value" id="statLast">—</div></div>
+    </div>
+    <hr class="rule">
+    <div class="shutter-row">
+      <button class="shutter" id="shutter" aria-label="Take photo"><i></i></button>
+      <div class="hint">
+        <kbd>SPACE</kbd> or <kbd>ENTER</kbd> to shoot<br>
+        Presenter clicker works too<br>
+        <kbd>F</kbd> fullscreen · <kbd>G</kbd> grid
+      </div>
+    </div>
+    <div class="folder" id="folderBox">
+      <div class="row"><span class="label">Laptop folder</span><button class="btn ghost" id="folderBtn">Choose</button></div>
+      <div class="name" id="folderName">Not set</div>
+      <div class="sub" id="folderSub">Pick a folder — every shot is saved there in full quality, and any photo that lands in it (e.g. from camera tether software) is uploaded to the gallery.</div>
+    </div>
+    <div class="controls">
+      <div class="ctl"><span class="label">Camera</span><select id="camSel"><option>Loading…</option></select></div>
+      <div class="ctl"><span class="label">Timer</span>
+        <div class="seg" id="timerSeg">
+          <button data-v="0">Off</button><button data-v="3">3s</button><button data-v="5">5s</button><button data-v="10">10s</button>
+        </div>
+      </div>
+      <div class="toggles">
+        <button class="tog" id="togMirror" aria-pressed="true">Mirror preview</button>
+        <button class="tog" id="togFrame" aria-pressed="true">Poster frame</button>
+        <button class="tog" id="togGrid" aria-pressed="false">Grid</button>
+        <button class="tog" id="togSound" aria-pressed="true">Sound</button>
+        <button class="tog" id="lockBtn" aria-pressed="false" title="Forget the booth key on this laptop">Sign out</button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="strip" aria-label="Recent shots">
+    <span class="label">Recent</span>
+    <div class="thumbs" id="thumbs"><span class="none">No shots yet — hit the shutter.</span></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<div class="gate" id="gate">
+  <form class="corners" id="gateForm" autocomplete="off">
+    <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+    <div class="label">Operator access</div>
+    <h2 class="headline">Booth key</h2>
+    <p>Enter the booth key to run the camera and publish to the gallery from this laptop.</p>
+    <input id="keyInput" type="password" inputmode="text" spellcheck="false" aria-label="Booth key" required>
+    <div class="err" id="gateErr"></div>
+    <button class="btn" type="submit">Unlock booth</button>
+  </form>
+</div>
+
+<script>
+const $ = (s) => document.getElementById(s);
+const video = $('video'), vf = $('vf');
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('pb.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('pb.' + k, JSON.stringify(v)); } catch {} },
+};
+const state = {
+  timer: store.get('timer', 3), mirror: store.get('mirror', true), frame: store.get('frame', true),
+  grid: store.get('grid', false), sound: store.get('sound', true), deviceId: store.get('deviceId', ''),
+  key: store.get('key', ''), busy: false, stream: null, dir: null, dirOk: false,
+};
+
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'toast', 3200);
+}
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const z = (x, l = 2) => String(x).padStart(l, '0');
+const stamp = (ms) => { const d = new Date(ms); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- key gate ----------
+async function checkKey(key) {
+  const r = await fetch('/api/info', { headers: { 'x-booth-key': key } });
+  const j = await r.json();
+  if (!j.configured) throw new Error('Server is not configured yet (Supabase env vars missing).');
+  return j.keyOk;
+}
+function openGate(msg) { $('gate').classList.add('open'); $('gateErr').textContent = msg || ''; setTimeout(() => $('keyInput').focus(), 50); }
+$('gateForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const key = $('keyInput').value.trim();
+  try {
+    if (await checkKey(key)) { state.key = key; store.set('key', key); $('gate').classList.remove('open'); $('keyInput').value = ''; kickSync(); }
+    else $('gateErr').textContent = 'Wrong key.';
+  } catch (err) { $('gateErr').textContent = err.message; }
+};
+$('lockBtn').onclick = () => { state.key = ''; store.set('key', ''); openGate(); };
+
+// ---------- toggles ----------
+function syncUI() {
+  vf.classList.toggle('mirror', state.mirror);
+  vf.classList.toggle('show-grid', state.grid);
+  $('togMirror').setAttribute('aria-pressed', state.mirror);
+  $('togFrame').setAttribute('aria-pressed', state.frame);
+  $('togGrid').setAttribute('aria-pressed', state.grid);
+  $('togSound').setAttribute('aria-pressed', state.sound);
+  for (const b of $('timerSeg').children) b.setAttribute('aria-pressed', Number(b.dataset.v) === state.timer);
+}
+for (const [id, key] of [['togMirror', 'mirror'], ['togFrame', 'frame'], ['togGrid', 'grid'], ['togSound', 'sound']]) {
+  $(id).onclick = () => { state[key] = !state[key]; store.set(key, state[key]); syncUI(); };
+}
+$('timerSeg').onclick = (e) => { const v = e.target.dataset?.v; if (v == null) return; state.timer = Number(v); store.set('timer', state.timer); syncUI(); };
+syncUI();
+
+// ---------- local folder (File System Access API, Chrome/Edge) ----------
+const idb = {
+  db: null,
+  async open() { return this.db ||= await new Promise((res, rej) => { const r = indexedDB.open('photobooth', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async get(k) { const db = await this.open(); return new Promise((res) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(undefined); }); },
+  async set(k, v) { const db = await this.open(); return new Promise((res) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = res; }); },
+};
+const fsSupported = 'showDirectoryPicker' in window;
+// file names already uploaded / intentionally removed (per folder)
+let done = new Set(), hidden = new Set(), idmap = {};
+const folderKey = () => 'folder:' + (state.dir?.name || '');
+function loadSets() { done = new Set(store.get(folderKey() + ':done', [])); hidden = new Set(store.get(folderKey() + ':hidden', [])); idmap = store.get(folderKey() + ':ids', {}); }
+function saveSets() { store.set(folderKey() + ':done', [...done]); store.set(folderKey() + ':hidden', [...hidden]); store.set(folderKey() + ':ids', idmap); }
+
+function renderFolder() {
+  const box = $('folderBox');
+  if (!fsSupported) {
+    box.classList.add('warn'); $('folderName').textContent = 'Use Chrome or Edge';
+    $('folderSub').textContent = 'This browser cannot write to a laptop folder. Photos will still upload to the gallery, but no local copy is kept.';
+    $('folderBtn').hidden = true; return;
+  }
+  box.classList.toggle('warn', !state.dirOk);
+  $('folderName').textContent = state.dir ? state.dir.name : 'Not set';
+  $('folderBtn').textContent = !state.dir ? 'Choose' : state.dirOk ? 'Change' : 'Reconnect';
+  if (state.dir && !state.dirOk) $('folderSub').textContent = 'Browser needs permission again — click Reconnect.';
+  else if (state.dirOk) $('folderSub').textContent = 'Full-quality shots save here. Any photo dropped in this folder is uploaded to the gallery.';
+}
+async function restoreFolder() {
+  if (!fsSupported) return renderFolder();
+  state.dir = (await idb.get('dir')) || null;
+  if (state.dir) { state.dirOk = (await state.dir.queryPermission({ mode: 'readwrite' })) === 'granted'; loadSets(); }
+  renderFolder();
+}
+$('folderBtn').onclick = async () => {
+  try {
+    if (state.dir && !state.dirOk) {
+      state.dirOk = (await state.dir.requestPermission({ mode: 'readwrite' })) === 'granted';
+      renderFolder(); kickSync(); return;
+    }
+    const dir = await window.showDirectoryPicker({ id: 'photobooth', mode: 'readwrite', startIn: 'pictures' });
+    state.dir = dir; state.dirOk = true; await idb.set('dir', dir); loadSets();
+    // existing photos in a freshly chosen folder: ask before publishing them
+    const existing = [];
+    for await (const [name, h] of dir.entries()) if (h.kind === 'file' && isImg(name) && !done.has(name) && !hidden.has(name)) existing.push(name);
+    if (existing.length && !confirm(`This folder already has ${existing.length} photo(s).\n\nUpload them to the public gallery too?\n(OK = upload, Cancel = only new photos)`)) {
+      existing.forEach((n) => done.add(n));
+    }
+    saveSets(); renderFolder(); kickSync();
+  } catch (e) { if (e.name !== 'AbortError') toast('Folder: ' + e.message, true); }
+};
+
+// ---------- upload pipeline ----------
+const isImg = (n) => /\.(jpe?g|png|webp)$/i.test(n) && !n.startsWith('.');
+function idFor(name, lastModified) {
+  const base = name.replace(/\.[^.]+$/, '');
+  if (/^PS26_\d{8}_\d{6}_[A-Za-z0-9_-]{1,60}$/.test(base)) return base;
+  return `PS26_${stamp(lastModified)}_${base.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'img'}`;
+}
+async function resized(bitmap, maxEdge, q) {
+  const s = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bitmap.width * s); c.height = Math.round(bitmap.height * s);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bitmap, 0, 0, c.width, c.height);
+  let blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q));
+  if (blob.size > 4e6) blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q - 0.15));
+  return blob;
+}
+async function put(id, kind, blob) {
+  const r = await fetch(`/api/upload?id=${encodeURIComponent(id)}&kind=${kind}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'x-booth-key': state.key }, body: blob });
+  if (r.status === 401) { state.key = ''; store.set('key', ''); openGate('Key rejected — enter it again.'); throw new Error('bad key'); }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+}
+async function publish(id, blob) {
+  const bmp = await createImageBitmap(blob);
+  const [thumb, web] = await Promise.all([resized(bmp, 640, 0.8), resized(bmp, 2560, 0.88)]);
+  bmp.close?.();
+  await put(id, 'thumb', thumb);
+  await put(id, 'web', web);          // web last: the gallery lists web/, so the thumb already exists
+  addRecent({ id, time: Date.now(), thumb: URL.createObjectURL(thumb), web: null, local: true }, true);
+}
+
+// queue: in-memory blobs (no folder) + folder scan (source of truth when a folder is set)
+const memQueue = [];
+const failures = new Map();   // name -> {n, until}
+const sizes = new Map();      // name -> last seen size (wait for files to finish writing)
+let syncing = false, pendingCount = 0, lastErr = '';
+
+function setChip(kind, text) { const c = $('syncChip'); c.className = 'chip ' + kind; $('syncText').textContent = text; }
+function renderSync() {
+  if (!state.key) return setChip('bad', 'Locked');
+  if (!navigator.onLine) return setChip('bad', `Offline · ${pendingCount} waiting`);
+  if (lastErr && pendingCount) return setChip('bad', `Retrying · ${pendingCount} waiting`);
+  if (pendingCount) return setChip('busy', `Uploading · ${pendingCount}`);
+  setChip('ok', 'Synced');
+}
+
+async function scanFolder() {
+  const todo = [];
+  if (!state.dir || !state.dirOk) return todo;
+  for await (const [name, h] of state.dir.entries()) {
+    if (h.kind !== 'file' || !isImg(name) || done.has(name) || hidden.has(name) || memQueue.some((m) => m.name === name)) continue;
+    const f = failures.get(name); if (f && f.until > Date.now()) { todo.push(null); continue; }
+    const file = await h.getFile();
+    if (Date.now() - file.lastModified < 1500 || sizes.get(name) !== file.size) { sizes.set(name, file.size); todo.push(null); continue; }
+    todo.push({ name, file });
+  }
+  return todo;
+}
+
+async function syncOnce() {
+  if (syncing || !state.key) { renderSync(); return; }
+  syncing = true;
+  try {
+    const todo = await scanFolder().catch((e) => { if (e.name === 'NotAllowedError') { state.dirOk = false; renderFolder(); } return []; });
+    pendingCount = todo.length + memQueue.length;
+    renderSync();
+    for (const item of [...memQueue]) {
+      try {
+        await publish(item.id, item.blob); memQueue.splice(memQueue.indexOf(item), 1); lastErr = '';
+        if (item.name) { done.add(item.name); idmap[item.id] = item.name; saveSets(); }
+      }
+      catch (e) { lastErr = e.message; break; }
+      pendingCount--; renderSync();
+    }
+    for (const t of todo) {
+      if (!t) continue;
+      try {
+        const id = idFor(t.name, t.file.lastModified);
+        await publish(id, t.file);
+        done.add(t.name); idmap[id] = t.name; saveSets(); failures.delete(t.name); lastErr = '';
+      } catch (e) {
+        lastErr = e.message;
+        const f = failures.get(t.name) || { n: 0 }; f.n++; f.until = Date.now() + Math.min(60000, 2000 * 2 ** f.n);
+        failures.set(t.name, f);
+        if (e.message === 'bad key') break;
+      }
+      pendingCount--; renderSync();
+    }
+  } finally { syncing = false; renderSync(); }
+}
+function kickSync() { syncOnce(); }
+setInterval(syncOnce, 2500);
+addEventListener('online', kickSync); addEventListener('offline', renderSync);
+addEventListener('beforeunload', (e) => { if (pendingCount || memQueue.length) { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------- camera ----------
+async function listCameras() {
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  const sel = $('camSel');
+  sel.innerHTML = devs.map((d, i) => `<option value="${d.deviceId}">${(d.label || 'Camera ' + (i + 1)).replace(/</g, '&lt;')}</option>`).join('') || '<option value="">No cameras found</option>';
+  if (state.deviceId && devs.some((d) => d.deviceId === state.deviceId)) sel.value = state.deviceId;
+  return devs;
+}
+async function startCamera(deviceId) {
+  if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
+  const base = deviceId ? { deviceId: { exact: deviceId } } : {};
+  const tries = [{ ...base, width: { ideal: 3840 }, height: { ideal: 2160 } }, { ...base, width: { ideal: 1920 }, height: { ideal: 1080 } }, { ...base }];
+  let lastErr;
+  for (const c of tries) {
+    try { state.stream = await navigator.mediaDevices.getUserMedia({ video: c, audio: false }); break; }
+    catch (e) { lastErr = e; state.stream = null; }
+  }
+  if (!state.stream && deviceId && lastErr?.name !== 'NotAllowedError') return startCamera('');
+  if (!state.stream) {
+    vf.classList.add('nocam');
+    $('emptyTitle').textContent = lastErr?.name === 'NotAllowedError' ? 'Camera access blocked' : 'Camera not available';
+    $('emptyMsg').textContent = lastErr?.name === 'NotAllowedError'
+      ? 'Allow camera access from the icon in the address bar, then reload.'
+      : 'Is another app (Zoom, OBS, Imaging Edge) holding the camera? Close it, reconnect the USB cable and pick the camera again.';
+    $('shutter').disabled = true;
+    return;
+  }
+  video.srcObject = state.stream;
+  await video.play().catch(() => {});
+  vf.classList.remove('nocam'); $('shutter').disabled = false;
+  const track = state.stream.getVideoTracks()[0], s = track.getSettings();
+  state.deviceId = s.deviceId || deviceId || ''; store.set('deviceId', state.deviceId);
+  $('camMeta').innerHTML = `<b>●</b> ${track.label.replace(/</g, '&lt;')} · ${s.width}×${s.height}`;
+  track.onended = () => { vf.classList.add('nocam'); $('emptyTitle').textContent = 'Camera disconnected'; $('shutter').disabled = true; toast('Camera disconnected', true); };
+  await listCameras(); $('camSel').value = state.deviceId;
+}
+$('camSel').onchange = (e) => startCamera(e.target.value);
+navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
+  const devs = await listCameras();
+  if (vf.classList.contains('nocam') && devs.length) startCamera(devs.some((d) => d.deviceId === state.deviceId) ? state.deviceId : devs[0].deviceId);
+});
+
+// ---------- sound ----------
+let actx;
+function beep(freq = 880, dur = 0.08, vol = 0.15) {
+  if (!state.sound) return;
+  actx ||= new AudioContext();
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.value = freq; g.gain.setValueAtTime(vol, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+}
+function shutterSound() {
+  if (!state.sound) return;
+  actx ||= new AudioContext();
+  const len = actx.sampleRate * 0.12, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) * (i < len * 0.35 || i > len * 0.5 ? 1 : 0.2);
+  const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+  f.type = 'highpass'; f.frequency.value = 1200; g.gain.value = 0.5;
+  s.buffer = buf; s.connect(f).connect(g).connect(actx.destination); s.start();
+}
+
+// ---------- capture ----------
+function drawPosterFrame(ctx, w, h) {
+  const u = Math.min(w, h) / 100, inset = 3.2 * u, len = 9 * u, lw = Math.max(3, 0.75 * u);
+  ctx.save();
+  const g = ctx.createLinearGradient(0, h * 0.72, 0, h);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
+  ctx.fillStyle = g; ctx.fillRect(0, h * 0.72, w, h * 0.28);
+  ctx.strokeStyle = '#d3212c'; ctx.lineWidth = lw; ctx.lineCap = 'square';
+  const L = [[inset, inset + len, inset, inset, inset + len, inset], [w - inset - len, inset, w - inset, inset, w - inset, inset + len],
+             [inset, h - inset - len, inset, h - inset, inset + len, h - inset], [w - inset - len, h - inset, w - inset, h - inset, w - inset, h - inset - len]];
+  for (const [a, b, c, d, e, f] of L) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.lineTo(e, f); ctx.stroke(); }
+  const x = inset + 3.2 * u, base = h - inset - 3.4 * u;
+  ctx.fillStyle = '#d3212c'; ctx.font = `${7.2 * u}px Anton, Impact, sans-serif`;
+  ctx.fillText('PHOTOSUMMIT’26', x, base - 3.2 * u);
+  ctx.fillStyle = '#f4f1ec'; ctx.font = `700 ${1.9 * u}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${0.35 * u}px`;
+  ctx.fillText('THE PHOTOGRAPHY CLUB · VIT', x, base);
+  ctx.restore();
+}
+
+async function capture() {
+  if (state.busy || !state.stream || $('shutter').disabled) return;
+  if (!state.key) return openGate();
+  state.busy = true; $('shutter').classList.add('busy');
+  try {
+    actx?.state === 'suspended' && actx.resume();
+    for (let n = state.timer; n > 0; n--) { $('count').innerHTML = `<span>${n}</span>`; beep(n === 1 ? 1320 : 880); await sleep(1000); }
+    $('count').innerHTML = '';
+    const w = video.videoWidth, h = video.videoHeight;
+    if (!w || !h) throw new Error('Camera has no frame yet');
+    const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, w, h);                 // saved un-mirrored so text reads correctly
+    shutterSound();
+    $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
+    if (state.frame) drawPosterFrame(ctx, w, h);
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.95));
+    const local = URL.createObjectURL(blob);
+    $('review').innerHTML = `<img src="${local}" alt="">`;
+    setTimeout(() => { $('review').innerHTML = ''; URL.revokeObjectURL(local); }, 2500);
+    const id = `PS26_${stamp(Date.now())}_${Math.random().toString(36).slice(2, 6)}`;
+    if (state.dir && state.dirOk) {
+      const fh = await state.dir.getFileHandle(id + '.jpg', { create: true });
+      const wr = await fh.createWritable(); await wr.write(blob); await wr.close();
+      // own file: skip the settle wait, upload right away
+      memQueue.push({ id, blob, name: id + '.jpg' });   // uploads now; folder scan is the fallback
+    } else {
+      memQueue.push({ id, blob });
+      if (fsSupported && !state.dir) toast('Tip: choose a laptop folder so full-quality copies are kept');
+    }
+    kickSync();
+  } catch (e) {
+    toast('Capture failed: ' + e.message, true);
+  } finally { state.busy = false; $('shutter').classList.remove('busy'); }
+}
+$('shutter').onclick = capture;
+
+document.addEventListener('keydown', (e) => {
+  if (['SELECT', 'INPUT'].includes(e.target.tagName) || $('gate').classList.contains('open')) return;
+  if ([' ', 'Enter', 'PageDown', 'PageUp', 'ArrowRight', 'b', 'B'].includes(e.key)) { e.preventDefault(); capture(); }
+  else if (e.key === 'f' || e.key === 'F') toggleFs();
+  else if (e.key === 'g' || e.key === 'G') $('togGrid').click();
+});
+function toggleFs() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+$('fsBtn').onclick = toggleFs;
+$('openGallery').onclick = () => window.open('/', '_blank');
+
+// ---------- recent strip (from the public gallery list) ----------
+let photos = [];
+const seen = new Set();
+function thumbEl(p, isNew) {
+  const d = document.createElement('div');
+  d.className = 'thumb' + (isNew ? ' new' : ''); d.dataset.id = p.id;
+  d.innerHTML = `<img src="${p.thumb}" alt="" loading="lazy"><button class="x" title="Remove from public gallery">✕</button>`;
+  d.querySelector('img').onclick = () => p.web && window.open(p.web, '_blank');
+  d.querySelector('.x').onclick = async () => {
+    if (!confirm('Remove this shot from the public gallery?\n(The copy in the laptop folder is kept.)')) return;
+    const r = await fetch('/api/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-booth-key': state.key }, body: JSON.stringify({ id: p.id }) });
+    if (!r.ok) return toast('Could not remove', true);
+    hidden.add(idmap[p.id] || p.id + '.jpg'); saveSets();
+    photos = photos.filter((x) => x.id !== p.id); d.remove(); renderStats();
+  };
+  return d;
+}
+function addRecent(p, isNew) {
+  if (seen.has(p.id)) return; seen.add(p.id);
+  photos.unshift(p); photos.sort((a, b) => (a.id < b.id ? 1 : -1));
+  const box = $('thumbs'); box.querySelector('.none')?.remove();
+  box.prepend(thumbEl(p, isNew)); box.scrollLeft = 0;
+  renderStats();
+}
+function renderStats() {
+  $('statCount').textContent = photos.length;
+  $('statLast').textContent = photos[0] ? fmtTime(photos[0].time) : '—';
+}
+async function pollList() {
+  try {
+    const list = await (await fetch('/api/photos', { cache: 'no-store' })).json();
+    if (!Array.isArray(list)) return;
+    const remote = new Set(list.map((p) => p.id));
+    // replace local placeholders with real entries, drop removed ones
+    photos = photos.filter((p) => p.local || remote.has(p.id));
+    for (const p of list.slice().reverse()) {
+      const i = photos.findIndex((x) => x.id === p.id);
+      if (i >= 0) { if (photos[i].local) { photos[i] = p; } }
+      else if (!seen.has(p.id)) { seen.add(p.id); photos.push(p); }
+    }
+    photos.sort((a, b) => (a.id < b.id ? 1 : -1));
+    const box = $('thumbs');
+    if (!photos.length) { box.innerHTML = '<span class="none">No shots yet — hit the shutter.</span>'; }
+    else {
+      const ids = photos.slice(0, 30).map((p) => p.id).join();
+      if (box.dataset.ids !== ids) { box.innerHTML = ''; photos.slice(0, 30).forEach((p) => box.appendChild(thumbEl(p))); box.dataset.ids = ids; }
+    }
+    renderStats();
+  } catch {}
+}
+setInterval(pollList, 6000);
+
+setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }, 1000);
+
+(async () => {
+  document.fonts?.load('40px Anton'); document.fonts?.load('700 20px "Plus Jakarta Sans"');
+  fetch('/api/info').then((r) => r.json()).then((info) => {
+    $('qr').insertAdjacentHTML('beforeend', info.qr);
+    $('url').textContent = info.galleryUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    if (!info.configured) toast('Server not configured yet: add the Supabase env vars on Vercel', true);
+  }).catch(() => toast('Could not load QR', true));
+  await restoreFolder();
+  if (!state.key) openGate();
+  else checkKey(state.key).then((ok) => { if (!ok) { state.key = ''; store.set('key', ''); openGate('Key changed — enter the new one.'); } }).catch(() => {});
+  pollList();
+  if (!navigator.mediaDevices?.getUserMedia) {
+    vf.classList.add('nocam'); $('emptyTitle').textContent = 'Needs HTTPS';
+    $('emptyMsg').textContent = 'Open the booth from the https:// site address (or localhost).';
+    return;
+  }
+  await startCamera(state.deviceId);
+})();
+</script>
+</body>
+</html>

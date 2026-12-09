@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0a">
 <title>PhotoSummit Gallery</title>
+<meta name="description" content="PhotoSummit'26 photo booth: find and download your photos.">
 <link rel="icon" href="/assets/monogram.png">
 <link rel="stylesheet" href="/theme.css">
 <style>
@@ -107,7 +108,7 @@
     <button class="nav next" id="next" aria-label="Next">→</button>
   </div>
   <div class="foot">
-    <a class="save" id="save" href="#" download>↓ Save full photo</a>
+    <a class="save" id="save" href="#">↓ Save full photo</a>
     <div class="tip" id="tip">Swipe for more</div>
   </div>
 </div>
@@ -121,21 +122,30 @@ $('tip').textContent = isIOS ? 'iPhone: long-press the photo → “Save to Phot
 
 const fmt = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const bucket = (ms) => { const d = new Date(ms); d.setMinutes(Math.floor(d.getMinutes() / 15) * 15, 0, 0); return d.getTime(); };
-// stable shot number: oldest = 1
-const shotNo = (p) => photos.length - photos.indexOf(p);
+const shotNo = (p) => photos.length - photos.indexOf(p);   // oldest = 1
 const pad = (n) => String(n).padStart(3, '0');
+const esc = (s) => CSS.escape(s);
 
 function tile(p, fresh) {
   const b = document.createElement('button');
   b.className = 'tile' + (fresh ? ' fresh' : '');
-  b.dataset.name = p.name;
+  b.dataset.id = p.id;
   b.setAttribute('aria-label', 'Open photo taken at ' + fmt(p.time));
   b.innerHTML = `<img alt="" loading="lazy" decoding="async"><span class="no"><b>No.</b> <span class="n"></span> · ${fmt(p.time)}</span>`;
   const img = b.querySelector('img'); img.onload = () => img.classList.add('ok'); img.src = p.thumb;
-  b.onclick = () => openLb(photos.indexOf(p));
+  b.onclick = () => openLb(photos.findIndex((x) => x.id === p.id));
   return b;
 }
-
+function sectionFor(k, prepend) {
+  const box = $('sections');
+  let s = box.querySelector(`.section[data-bucket="${k}"]`);
+  if (!s) {
+    s = document.createElement('section'); s.className = 'section'; s.dataset.bucket = k;
+    s.innerHTML = `<h2 class="label">${fmt(k)} — ${fmt(k + 15 * 60e3)}</h2><div class="grid"></div>`;
+    prepend ? box.prepend(s) : box.appendChild(s);
+  }
+  return s.querySelector('.grid');
+}
 function render() {
   const box = $('sections'); box.innerHTML = '';
   $('count').textContent = photos.length;
@@ -143,71 +153,59 @@ function render() {
     box.innerHTML = `<div class="empty"><div class="label">Nothing yet</div><div class="value">Strike a pose at the booth — your photo lands here in seconds.</div></div>`;
     return;
   }
-  let cur = null, grid;
-  for (const p of photos) {
-    const k = bucket(p.time);
-    if (k !== cur) {
-      cur = k;
-      const s = document.createElement('section'); s.className = 'section'; s.dataset.bucket = k;
-      s.innerHTML = `<h2 class="label">${fmt(k)} — ${fmt(k + 15 * 60e3)}</h2><div class="grid"></div>`;
-      box.appendChild(s); grid = s.querySelector('.grid');
-    }
-    grid.appendChild(tile(p));
-  }
+  for (const p of photos) sectionFor(bucket(p.time)).appendChild(tile(p));
   numberTiles();
 }
 function numberTiles() {
-  document.querySelectorAll('.tile').forEach((t) => {
-    const p = photos.find((x) => x.name === t.dataset.name);
-    if (p) t.querySelector('.n').textContent = pad(shotNo(p));
-  });
+  const pos = new Map(photos.map((p, i) => [p.id, photos.length - i]));
+  document.querySelectorAll('.tile').forEach((t) => { const n = pos.get(t.dataset.id); if (n) t.querySelector('.n').textContent = pad(n); });
 }
 
-function addPhoto(p) {
-  if (photos.some((x) => x.name === p.name)) return;
-  photos.unshift(p); photos.sort((a, b) => b.time - a.time);
-  $('count').textContent = photos.length;
-  const box = $('sections');
-  if (photos.length === 1) return render();
-  const k = bucket(p.time);
-  let s = box.querySelector(`.section[data-bucket="${k}"]`);
-  if (!s) {
-    s = document.createElement('section'); s.className = 'section'; s.dataset.bucket = k;
-    s.innerHTML = `<h2 class="label">${fmt(k)} — ${fmt(k + 15 * 60e3)}</h2><div class="grid"></div>`;
-    box.prepend(s);
+function apply(list, first) {
+  if (first || !photos.length) { photos = list; return render(); }
+  const have = new Set(photos.map((p) => p.id)), now = new Set(list.map((p) => p.id));
+  // removals
+  for (const p of photos) if (!now.has(p.id)) {
+    const t = document.querySelector(`.tile[data-id="${esc(p.id)}"]`); const s = t?.closest('.section'); t?.remove();
+    if (s && !s.querySelector('.tile')) s.remove();
+    if (lbId === p.id) closeLb();
   }
-  s.querySelector('.grid').prepend(tile(p, true));
-  numberTiles();
-  if (window.scrollY > 400) { pendingNew++; $('newbar').textContent = `↑ ${pendingNew} new shot${pendingNew > 1 ? 's' : ''}`; $('newbar').classList.add('show'); }
-}
-function removePhoto(name) {
-  const i = photos.findIndex((x) => x.name === name); if (i < 0) return;
-  photos.splice(i, 1);
-  const t = document.querySelector(`.tile[data-name="${CSS.escape(name)}"]`);
-  const s = t?.closest('.section'); t?.remove();
-  if (s && !s.querySelector('.tile')) s.remove();
+  // additions (oldest first so newest ends up on top)
+  const added = list.filter((p) => !have.has(p.id)).reverse();
+  photos = list;
+  if (!photos.length) return render();
+  if ($('sections').querySelector('.empty')) return render();
+  for (const p of added) {
+    const grid = sectionFor(bucket(p.time), true);
+    // keep order inside a section (ids sort by time)
+    const next = [...grid.children].find((t) => t.dataset.id < p.id);
+    grid.insertBefore(tile(p, true), next || null);
+  }
   $('count').textContent = photos.length;
-  if (!photos.length) render(); else numberTiles();
-  if ($('lb').classList.contains('open') && lbName === name) closeLb();
+  numberTiles();
+  if (added.length && window.scrollY > 400) {
+    pendingNew += added.length;
+    $('newbar').textContent = `↑ ${pendingNew} new shot${pendingNew > 1 ? 's' : ''}`; $('newbar').classList.add('show');
+  }
 }
-$('newbar').onclick = () => { window.scrollTo({ top: 0, behavior: 'smooth' }); };
+$('newbar').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 addEventListener('scroll', () => { if (window.scrollY < 200 && pendingNew) { pendingNew = 0; $('newbar').classList.remove('show'); } }, { passive: true });
 
 // ---------- lightbox ----------
-let lbIdx = -1, lbName = null;
+let lbIdx = -1, lbId = null;
 function showLb(i) {
   const p = photos[i]; if (!p) return;
-  lbIdx = i; lbName = p.name;
+  lbIdx = i; lbId = p.id;
   const img = $('lbImg');
-  img.src = p.thumb;                       // instant
-  const hi = new Image(); hi.onload = () => { if (lbName === p.name) img.src = p.preview; }; hi.src = p.preview;
-  $('save').href = p.download; $('save').setAttribute('download', p.name);
+  img.src = p.thumb;
+  const hi = new Image(); hi.onload = () => { if (lbId === p.id) img.src = p.web; }; hi.src = p.web;
+  $('save').href = p.download;
   $('lbNo').textContent = `No. ${pad(shotNo(p))} · ${fmt(p.time)}`;
   $('prev').style.visibility = i > 0 ? 'visible' : 'hidden';
   $('next').style.visibility = i < photos.length - 1 ? 'visible' : 'hidden';
 }
 function openLb(i) { $('lb').classList.add('open'); document.body.style.overflow = 'hidden'; showLb(i); history.pushState({ lb: 1 }, ''); }
-function closeLb() { $('lb').classList.remove('open'); document.body.style.overflow = ''; lbName = null; }
+function closeLb() { $('lb').classList.remove('open'); document.body.style.overflow = ''; lbId = null; }
 $('lbClose').onclick = () => history.state?.lb ? history.back() : closeLb();
 addEventListener('popstate', () => { if ($('lb').classList.contains('open')) closeLb(); });
 $('prev').onclick = () => showLb(lbIdx - 1);
@@ -225,26 +223,20 @@ $('stage').addEventListener('touchend', (e) => {
   if (Math.abs(dx) > 50) showLb(lbIdx + (dx < 0 ? 1 : -1));
 });
 
-// ---------- live ----------
-function connect() {
-  const es = new EventSource('/api/events');
-  es.addEventListener('hello', async () => {
+// ---------- live (polling the CDN-cached list) ----------
+let first = true;
+async function poll() {
+  try {
+    const r = await fetch('/api/photos');
+    if (!r.ok) throw new Error(r.status);
+    const list = await r.json();
     $('live').classList.add('on');
-    // resync after (re)connect in case we missed events
-    const fresh = await (await fetch('/api/photos')).json();
-    const known = new Set(photos.map((p) => p.name));
-    if (fresh.length !== photos.length || fresh.some((p) => !known.has(p.name))) { photos = fresh; render(); }
-  });
-  es.addEventListener('photo', (e) => addPhoto(JSON.parse(e.data)));
-  es.addEventListener('remove', (e) => removePhoto(JSON.parse(e.data).name));
-  es.onerror = () => $('live').classList.remove('on');
+    apply(list, first); first = false;
+  } catch { $('live').classList.remove('on'); if (first) { first = false; render(); } }
 }
-
-(async () => {
-  try { photos = await (await fetch('/api/photos')).json(); } catch { photos = []; }
-  render();
-  connect();
-})();
+poll();
+setInterval(() => { if (!document.hidden) poll(); }, 6000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 </script>
 </body>
 </html>

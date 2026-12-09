@@ -1,14 +1,15 @@
 {
   "name": "photosummit-photobooth",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "PhotoSummit'26 photobooth: camera dashboard + live QR gallery",
-  "main": "server.js",
+  "type": "module",
+  "description": "PhotoSummit'26 photobooth: browser booth on any laptop + public download gallery (Vercel + Supabase Storage)",
   "scripts": {
-    "start": "node server.js"
+    "dev": "node scripts/dev.mjs",
+    "setup": "node scripts/setup.mjs"
   },
+  "engines": { "node": ">=20" },
   "dependencies": {
-    "qrcode": "^1.5.4",
-    "sharp": "^0.35.6"
+    "qrcode": "^1.5.4"
   }
 }
