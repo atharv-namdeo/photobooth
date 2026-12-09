@@ -15,6 +15,7 @@ phones ─QR─► photobooth-peach-six.vercel.app ──redirect──► live 
 - **Vercel** = the stable, printable QR link. On startup the laptop registers its current tunnel URL there; if the laptop is off, the link shows a "booth offline" page that retries.
 - **Dashboard** (`http://localhost:3000`) is bound to localhost and never exposed. The tunnel only reaches a read-only gallery port (3001).
 - Guests get **Save photo** (2560 px, ~0.5–1 MB, fast) or **Original camera file** (full size, limited by the laptop's upload speed).
+- Gallery tools: **Sort** newest/oldest, **Select** (tap photos or a whole 15-min slot) and **↓ All**. Downloads come as a ZIP (high quality or originals, built on the fly) or, on phones, **Save to Photos** (up to 20 at once via the share sheet).
 
 ## Event day
 1. Laptop on a reliable internet connection (Ethernet or a strong hotspot; the **upload** speed matters).

@@ -10,15 +10,16 @@
 <link rel="stylesheet" href="/theme.css">
 <style>
   body { min-height: 100vh; }
+  body.selecting { padding-bottom: 96px; }
   .frame { position: fixed; inset: 10px; pointer-events: none; --cl: 26px; --cw: 2px; z-index: 30; }
   .wrap { max-width: 1240px; margin: 0 auto; padding: 34px 26px 60px; }
+  @media (max-width: 480px) { .wrap { padding: 28px 18px 50px; } }
 
-  header { display: grid; gap: 14px; margin-bottom: 26px; }
+  header { display: grid; gap: 14px; margin-bottom: 18px; }
   .brand { display: flex; align-items: center; gap: 14px; }
   .brand img { width: 32px; opacity: .9; }
   .brand .kicker { font-size: 10px; color: var(--ink-2); }
   .headline { font-size: clamp(40px, 12.5vw, 120px); white-space: nowrap; }
-  @media (max-width: 480px) { .wrap { padding: 28px 18px 50px; } }
   .title { font-size: clamp(26px, 7vw, 44px); margin-top: -4px; }
   .intro { display: flex; flex-wrap: wrap; gap: 18px 34px; padding-top: 16px; border-top: 1px solid var(--line); }
   .intro .value { font-size: 19px; margin-top: 4px; }
@@ -29,31 +30,90 @@
   .live.on i { background: var(--red-hot); animation: pulse 1.6s infinite; }
   @keyframes pulse { 50% { opacity: .25; } }
 
-  .section { margin-top: 30px; }
+  /* ---- toolbar ---- */
+  .toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    margin: 0 -26px; padding: 12px 26px; background: rgba(10,10,10,.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line); }
+  @media (max-width: 480px) { .toolbar { margin: 0 -18px; padding: 10px 18px; } }
+  .toolbar .grow { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--line); }
+  .seg button { background: none; border: 0; padding: 9px 12px; cursor: pointer; font-weight: 700; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #111; }
+  .tbtn { background: none; border: 1px solid var(--line); padding: 9px 13px; cursor: pointer; font-weight: 800; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+  .tbtn.red { background: var(--red); border-color: var(--red); color: #fff; }
+  .tbtn[aria-pressed="true"] { border-color: var(--red); box-shadow: inset 0 -3px 0 var(--red); }
+  .tbtn:disabled { opacity: .4; cursor: not-allowed; }
+  .sortlbl { font-size: 10px; }
+
+  /* ---- grid ---- */
+  .section { margin-top: 26px; }
   .section h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
-  .section h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .section h2 .line { flex: 1; height: 1px; background: var(--line); }
+  .section h2 .selslot { display: none; background: none; border: 1px solid var(--line); color: var(--ink); padding: 5px 9px; font: 700 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+  body.selecting .section h2 .selslot { display: inline-block; }
   .grid { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); }
   @media (min-width: 640px) { .grid { grid-template-columns: repeat(3, 1fr); gap: 14px; } }
   @media (min-width: 1000px) { .grid { grid-template-columns: repeat(4, 1fr); } }
-  .tile { position: relative; background: #161515; aspect-ratio: 4 / 5; overflow: hidden; cursor: pointer; border: 0; padding: 0; width: 100%; }
+  .tile { position: relative; background: #161515; aspect-ratio: 4 / 5; overflow: hidden; cursor: pointer; border: 0; padding: 0; width: 100%; outline-offset: -3px; }
   .tile img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s; opacity: 0; }
   .tile img.ok { opacity: 1; }
-  .tile:hover img { transform: scale(1.04); }
+  @media (hover: hover) { .tile:hover img { transform: scale(1.04); } }
   .tile .no { position: absolute; left: 0; bottom: 0; padding: 18px 10px 8px; width: 100%; text-align: left;
     background: linear-gradient(transparent, rgba(0,0,0,.75)); font-size: 10px; font-weight: 700; letter-spacing: .18em; color: var(--ink); }
   .tile .no b { color: var(--red-hot); font-weight: 700; }
   .tile.fresh { animation: drop .6s cubic-bezier(.2,1.3,.4,1); }
   .tile.fresh::after { content: 'NEW'; position: absolute; top: 8px; right: 8px; background: var(--red); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .2em; padding: 4px 7px; }
   @keyframes drop { from { transform: translateY(-14px) scale(.94); opacity: 0; } }
+  /* selection */
+  .tile .chk { position: absolute; top: 9px; left: 9px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.35);
+    display: none; place-items: center; color: #fff; font-size: 14px; font-weight: 800; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  body.selecting .tile .chk { display: grid; }
+  .tile.sel { outline: 3px solid var(--red); }
+  .tile.sel img { transform: scale(.92); opacity: .85; }
+  .tile.sel .chk { background: var(--red); border-color: var(--red); }
+  .tile.sel .chk::before { content: '✓'; }
 
   .empty { text-align: center; padding: 70px 10px; color: var(--ink-2); }
   .empty .value { font-size: 24px; margin-top: 10px; }
 
-  .newbar { position: fixed; left: 50%; top: 18px; transform: translate(-50%, -80px); transition: transform .3s cubic-bezier(.2,1.2,.4,1);
+  .newbar { position: fixed; left: 50%; top: 70px; transform: translate(-50%, -140px); transition: transform .3s cubic-bezier(.2,1.2,.4,1);
     background: var(--red); color: #fff; border: 0; padding: 11px 18px; font-weight: 800; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; z-index: 40; cursor: pointer; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   .newbar.show { transform: translate(-50%, 0); }
 
-  /* lightbox */
+  /* ---- selection action bar ---- */
+  .actionbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; transform: translateY(110%); transition: transform .28s cubic-bezier(.2,1,.3,1);
+    background: #111; border-top: 2px solid var(--red); padding: 12px 18px; padding-bottom: max(12px, env(safe-area-inset-bottom));
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  body.selecting .actionbar { transform: none; }
+  .actionbar .info { flex: 1; min-width: 120px; }
+  .actionbar .info b { font-family: var(--display); font-size: 26px; font-weight: 400; color: var(--red); margin-right: 6px; }
+  .actionbar .info span { font-size: 12px; color: var(--ink-2); }
+  .actionbar .tbtn { padding: 11px 14px; }
+
+  /* ---- download sheet ---- */
+  .sheet-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.7); display: none; }
+  .sheet-bg.open { display: block; }
+  .sheet { position: fixed; left: 50%; bottom: 0; z-index: 61; width: min(520px, 100%); transform: translate(-50%, 110%); transition: transform .3s cubic-bezier(.2,1,.3,1);
+    background: var(--bg-2); padding: 22px 20px; padding-bottom: max(22px, env(safe-area-inset-bottom)); display: grid; gap: 12px; border-top: 3px solid var(--red); }
+  .sheet.open { transform: translate(-50%, 0); }
+  .sheet h3 { margin: 0; font-family: var(--sans); font-weight: 800; font-size: 22px; }
+  .sheet .sub { font-family: var(--serif); color: var(--ink-2); font-size: 15px; margin-top: -6px; }
+  .opt { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; text-align: left; width: 100%; cursor: pointer;
+    background: rgba(255,255,255,.03); border: 1px solid var(--line); padding: 14px 16px; color: var(--ink); font: inherit; }
+  .opt:hover:not(:disabled) { border-color: var(--red); }
+  .opt:disabled { opacity: .45; cursor: not-allowed; }
+  .opt .t { font-weight: 800; font-size: 15px; }
+  .opt .d { grid-column: 1; font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+  .opt .s { grid-row: 1 / span 2; grid-column: 2; font-family: var(--serif); font-size: 17px; }
+  .opt.primary { border-color: var(--red); background: rgba(211,33,44,.12); }
+  .sheet .cancel { background: none; border: 0; color: var(--ink-2); padding: 8px; cursor: pointer; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 11px; }
+  .sheet .note { font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+
+  .toast { position: fixed; left: 50%; bottom: 110px; transform: translate(-50%, 20px); opacity: 0; transition: .25s; background: var(--ink); color: #111; font-weight: 700; padding: 10px 16px; z-index: 70; font-size: 13px; max-width: 90vw; text-align: center; pointer-events: none; }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+  /* ---- lightbox ---- */
   .lb { position: fixed; inset: 0; z-index: 50; background: #060606; display: none; grid-template-rows: auto 1fr auto; }
   .lb.open { display: grid; }
   .lb .bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; padding-top: max(16px, env(safe-area-inset-top)); }
@@ -94,12 +154,55 @@
     </div>
   </header>
 
+  <div class="toolbar" role="toolbar" aria-label="Gallery tools">
+    <span class="label sortlbl">Sort</span>
+    <div class="seg" id="sortSeg">
+      <button data-v="new" aria-pressed="true">Newest</button><button data-v="old" aria-pressed="false">Oldest</button>
+    </div>
+    <span class="grow"></span>
+    <button class="tbtn" id="selBtn" aria-pressed="false">Select</button>
+    <button class="tbtn red" id="allBtn">↓ All</button>
+  </div>
+
   <main id="sections"></main>
 
   <footer>
     <span>@photographyclubvit</span><span>photography@vit.ac.in</span><span>December 12, 2026</span>
   </footer>
 </div>
+
+<div class="actionbar" id="actionbar" aria-live="polite">
+  <div class="info"><b id="selCount">0</b><span id="selInfo">selected</span></div>
+  <button class="tbtn" id="selAllBtn">All</button>
+  <button class="tbtn" id="selNoneBtn">Clear</button>
+  <button class="tbtn red" id="selDlBtn" disabled>↓ Download</button>
+  <button class="tbtn" id="selDoneBtn" aria-label="Exit select mode">✕</button>
+</div>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="label" id="sheetLabel">Download</div>
+  <h3 id="sheetTitle">3 photos</h3>
+  <div class="sub" id="sheetSub"></div>
+  <button class="opt primary" id="optShare" hidden>
+    <span class="t">Save to Photos</span><span class="s" id="shareSize"></span>
+    <span class="d" id="shareDesc">Straight into your camera roll.</span>
+  </button>
+  <button class="opt" id="optWeb">
+    <span class="t">ZIP · High quality</span><span class="s" id="webSize"></span>
+    <span class="d">2560 px JPEGs, sharp on any screen, fast to download.</span>
+  </button>
+  <button class="opt" id="optOrig">
+    <span class="t">ZIP · Original camera files</span><span class="s" id="origTotal"></span>
+    <span class="d">Full resolution, straight from the camera. Bigger and slower.</span>
+  </button>
+  <div class="note" id="sheetNote"></div>
+  <button class="cancel" id="sheetCancel">Cancel</button>
+</div>
+<form id="zipForm" method="post" action="/api/zip" hidden>
+  <input type="hidden" name="names"><input type="hidden" name="quality">
+</form>
+<div class="toast" id="toast"></div>
 
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Photo viewer">
   <div class="bar"><span class="label" id="lbNo"></span><button class="close" id="lbClose" aria-label="Close">✕</button></div>
@@ -117,76 +220,98 @@
 
 <script>
 const $ = (s) => document.getElementById(s);
-let photos = [];           // newest first
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('pbg.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('pbg.' + k, JSON.stringify(v)); } catch {} },
+};
+let photos = [];                 // from server, newest first
+let view = [];                   // photos in current sort order
+let sort = store.get('sort', 'new');
+let selecting = false;
+const selected = new Set();
 let pendingNew = 0;
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 $('tip').textContent = isIOS ? 'iPhone: long-press the photo → “Save to Photos”' : 'Swipe for more';
 
 const fmt = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const bucket = (ms) => { const d = new Date(ms); d.setMinutes(Math.floor(d.getMinutes() / 15) * 15, 0, 0); return d.getTime(); };
-const shotNo = (p) => photos.length - photos.indexOf(p);   // oldest = 1
 const pad = (n) => String(n).padStart(3, '0');
 const esc = (s) => CSS.escape(s);
+const mb = (b) => b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(b >= 1e8 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+const before = (a, b) => (sort === 'new' ? a > b : a < b);   // does time a come before time b in the view?
+let rank = new Map();            // name -> shot number (oldest = 1)
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
 
+function rebuildView() {
+  view = sort === 'new' ? photos.slice() : photos.slice().reverse();
+  rank = new Map(photos.map((p, i) => [p.name, photos.length - i]));
+}
+
+// ---------- tiles & sections ----------
 function tile(p, fresh) {
   const b = document.createElement('button');
-  b.className = 'tile' + (fresh ? ' fresh' : '');
-  b.dataset.name = p.name;
-  b.setAttribute('aria-label', 'Open photo taken at ' + fmt(p.time));
-  b.innerHTML = `<img alt="" loading="lazy" decoding="async"><span class="no"><b>No.</b> <span class="n"></span> · ${fmt(p.time)}</span>`;
+  b.className = 'tile' + (fresh ? ' fresh' : '') + (selected.has(p.name) ? ' sel' : '');
+  b.dataset.name = p.name; b.dataset.time = p.time;
+  b.setAttribute('aria-label', 'Photo taken at ' + fmt(p.time));
+  b.innerHTML = `<img alt="" loading="lazy" decoding="async"><span class="chk" aria-hidden="true"></span><span class="no"><b>No.</b> <span class="n"></span> · ${fmt(p.time)}</span>`;
   const img = b.querySelector('img'); img.onload = () => img.classList.add('ok'); img.src = p.thumb;
-  b.onclick = () => openLb(photos.findIndex((x) => x.name === p.name));
+  b.onclick = () => selecting ? toggle(p.name, b) : openLb(view.findIndex((x) => x.name === p.name));
   return b;
 }
-function sectionFor(k, prepend) {
+function sectionFor(k) {
   const box = $('sections');
   let s = box.querySelector(`.section[data-bucket="${k}"]`);
   if (!s) {
     s = document.createElement('section'); s.className = 'section'; s.dataset.bucket = k;
-    s.innerHTML = `<h2 class="label">${fmt(k)} — ${fmt(k + 15 * 60e3)}</h2><div class="grid"></div>`;
-    prepend ? box.prepend(s) : box.appendChild(s);
+    s.innerHTML = `<h2 class="label"><span>${fmt(k)} — ${fmt(k + 15 * 60e3)}</span><span class="line"></span><button class="selslot" type="button">Select slot</button></h2><div class="grid"></div>`;
+    s.querySelector('.selslot').onclick = () => {
+      const tiles = [...s.querySelectorAll('.tile')];
+      const allOn = tiles.every((t) => selected.has(t.dataset.name));
+      tiles.forEach((t) => { allOn ? selected.delete(t.dataset.name) : selected.add(t.dataset.name); t.classList.toggle('sel', !allOn); });
+      renderSel();
+    };
+    const next = [...box.children].find((x) => x.dataset.bucket && before(k, Number(x.dataset.bucket)));
+    box.insertBefore(s, next || null);
   }
   return s.querySelector('.grid');
 }
+function placeTile(p, fresh) {
+  const grid = sectionFor(bucket(p.time));
+  const next = [...grid.children].find((t) => before(p.time, Number(t.dataset.time)));
+  grid.insertBefore(tile(p, fresh), next || null);
+}
 function render() {
+  rebuildView();
   const box = $('sections'); box.innerHTML = '';
   $('count').textContent = photos.length;
+  $('allBtn').textContent = `↓ All (${photos.length})`; $('allBtn').disabled = !photos.length;
   if (!photos.length) {
     box.innerHTML = `<div class="empty"><div class="label">Nothing yet</div><div class="value">Strike a pose at the booth — your photo lands here in seconds.</div></div>`;
     return;
   }
-  for (const p of photos) sectionFor(bucket(p.time)).appendChild(tile(p));
+  for (const p of view) sectionFor(bucket(p.time)).appendChild(tile(p));
   numberTiles();
 }
 function numberTiles() {
-  const pos = new Map(photos.map((p, i) => [p.name, photos.length - i]));
-  document.querySelectorAll('.tile').forEach((t) => { const n = pos.get(t.dataset.name); if (n) t.querySelector('.n').textContent = pad(n); });
+  document.querySelectorAll('.tile').forEach((t) => { const n = rank.get(t.dataset.name); if (n) t.querySelector('.n').textContent = pad(n); });
 }
 
 function apply(list, first) {
-  if (first || !photos.length) { photos = list; return render(); }
+  if (first || !photos.length || $('sections').querySelector('.empty')) { photos = list; pruneSel(); return render(); }
   const have = new Set(photos.map((p) => p.name)), now = new Set(list.map((p) => p.name));
-  // removals
   for (const p of photos) if (!now.has(p.name)) {
     const t = document.querySelector(`.tile[data-name="${esc(p.name)}"]`); const s = t?.closest('.section'); t?.remove();
     if (s && !s.querySelector('.tile')) s.remove();
     if (lbName === p.name) closeLb();
   }
-  // additions (oldest first so newest ends up on top)
-  const added = list.filter((p) => !have.has(p.name)).reverse();
-  photos = list;
+  const added = list.filter((p) => !have.has(p.name));
+  photos = list; pruneSel(); rebuildView();
   if (!photos.length) return render();
-  if ($('sections').querySelector('.empty')) return render();
-  for (const p of added) {
-    const grid = sectionFor(bucket(p.time), true);
-    // keep order inside a section (ids sort by time)
-    const tm = new Map(photos.map((x) => [x.name, x.time]));
-    const next = [...grid.children].find((t) => (tm.get(t.dataset.name) ?? 0) < p.time);
-    grid.insertBefore(tile(p, true), next || null);
-  }
+  for (const p of added) placeTile(p, true);
   $('count').textContent = photos.length;
+  $('allBtn').textContent = `↓ All (${photos.length})`; $('allBtn').disabled = !photos.length;
   numberTiles();
-  if (added.length && window.scrollY > 400) {
+  if (added.length && sort === 'new' && window.scrollY > 400) {
     pendingNew += added.length;
     $('newbar').textContent = `↑ ${pendingNew} new shot${pendingNew > 1 ? 's' : ''}`; $('newbar').classList.add('show');
   }
@@ -194,39 +319,129 @@ function apply(list, first) {
 $('newbar').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 addEventListener('scroll', () => { if (window.scrollY < 200 && pendingNew) { pendingNew = 0; $('newbar').classList.remove('show'); } }, { passive: true });
 
+// ---------- sort ----------
+function syncSort() { for (const b of $('sortSeg').children) b.setAttribute('aria-pressed', b.dataset.v === sort); }
+$('sortSeg').onclick = (e) => {
+  const v = e.target.dataset?.v; if (!v || v === sort) return;
+  sort = v; store.set('sort', v); syncSort(); render();
+};
+syncSort();
+
+// ---------- selection ----------
+function setSelecting(on) {
+  selecting = on; document.body.classList.toggle('selecting', on);
+  $('selBtn').setAttribute('aria-pressed', on); $('selBtn').textContent = on ? 'Done' : 'Select';
+  if (!on) { selected.clear(); document.querySelectorAll('.tile.sel').forEach((t) => t.classList.remove('sel')); }
+  renderSel();
+}
+function toggle(name, el) {
+  selected.has(name) ? selected.delete(name) : selected.add(name);
+  el.classList.toggle('sel', selected.has(name));
+  renderSel();
+}
+function pruneSel() { const now = new Set(photos.map((p) => p.name)); for (const n of selected) if (!now.has(n)) selected.delete(n); renderSel(); }
+function renderSel() {
+  const list = photos.filter((p) => selected.has(p.name));
+  $('selCount').textContent = list.length;
+  $('selInfo').textContent = list.length ? `selected · ~${mb(list.reduce((a, p) => a + (p.webSize || p.size), 0))}` : 'tap photos to select';
+  $('selDlBtn').disabled = !list.length;
+}
+$('selBtn').onclick = () => setSelecting(!selecting);
+$('selDoneBtn').onclick = () => setSelecting(false);
+$('selAllBtn').onclick = () => { photos.forEach((p) => selected.add(p.name)); document.querySelectorAll('.tile').forEach((t) => t.classList.add('sel')); renderSel(); };
+$('selNoneBtn').onclick = () => { selected.clear(); document.querySelectorAll('.tile.sel').forEach((t) => t.classList.remove('sel')); renderSel(); };
+$('selDlBtn').onclick = () => openSheet(view.filter((p) => selected.has(p.name)), false);
+$('allBtn').onclick = () => openSheet(view.slice(), true);
+
+// ---------- download sheet ----------
+const SHARE_MAX = 20;
+const canShareFiles = (() => {
+  try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/jpeg' })], 'x.jpg', { type: 'image/jpeg' })] }); }
+  catch { return false; }
+})();
+let sheetItems = [], sheetAll = false, shareFiles = null, shareJob = 0;
+
+function openSheet(items, all) {
+  if (!items.length) return;
+  sheetItems = items; sheetAll = all; shareFiles = null;
+  const n = items.length, web = items.reduce((a, p) => a + (p.webSize || p.size), 0), orig = items.reduce((a, p) => a + p.size, 0);
+  $('sheetLabel').textContent = all ? 'Download all' : 'Download selected';
+  $('sheetTitle').textContent = `${n} photo${n > 1 ? 's' : ''}`;
+  $('sheetSub').textContent = n === 1 ? fmt(items[0].time) : `${fmt(Math.min(...items.map((p) => p.time)))} – ${fmt(Math.max(...items.map((p) => p.time)))}`;
+  $('webSize').textContent = mb(web); $('origTotal').textContent = mb(orig);
+  $('sheetNote').textContent = orig > 2e9 ? 'Heads up: originals are large. Use Wi-Fi, or pick High quality.' : '';
+  const share = $('optShare');
+  share.hidden = !canShareFiles;
+  if (canShareFiles) {
+    if (n > SHARE_MAX) { share.disabled = true; $('shareSize').textContent = ''; $('shareDesc').textContent = `Up to ${SHARE_MAX} at a time. Select fewer, or use a ZIP.`; }
+    else {
+      share.disabled = true; $('shareSize').textContent = mb(web); $('shareDesc').textContent = 'Preparing…';
+      const job = ++shareJob;
+      Promise.all(items.map(async (p) => {
+        const r = await fetch(p.web); if (!r.ok) throw new Error(r.status);
+        return new File([await r.blob()], 'PhotoSummit26_' + p.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+      })).then((files) => {
+        if (job !== shareJob) return;
+        shareFiles = files; share.disabled = !navigator.canShare({ files });
+        $('shareDesc').textContent = share.disabled ? 'Not supported for this many files. Use a ZIP.' : (isIOS ? 'Opens the share sheet → “Save N Images”.' : 'Opens the share sheet → save to your gallery.');
+      }).catch(() => { if (job === shareJob) $('shareDesc').textContent = 'Could not prepare. Try a ZIP.'; });
+    }
+  }
+  $('sheetBg').classList.add('open'); $('sheet').classList.add('open');
+}
+function closeSheet() { shareJob++; $('sheetBg').classList.remove('open'); $('sheet').classList.remove('open'); }
+$('sheetBg').onclick = closeSheet; $('sheetCancel').onclick = closeSheet;
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('sheet').classList.contains('open')) closeSheet(); });
+
+function zip(quality) {
+  const f = $('zipForm');
+  f.names.value = sheetAll ? '*' : sheetItems.map((p) => p.name).join('\n');
+  f.quality.value = quality;
+  f.submit();
+  closeSheet();
+  toast('Download starting — big ZIPs can take a moment');
+}
+$('optWeb').onclick = () => zip('web');
+$('optOrig').onclick = () => zip('original');
+$('optShare').onclick = async () => {
+  if (!shareFiles) return;
+  try { await navigator.share({ files: shareFiles, title: "PhotoSummit'26" }); closeSheet(); }
+  catch (e) { if (e.name !== 'AbortError') toast('Sharing failed — try a ZIP'); }
+};
+
 // ---------- lightbox ----------
-let lbNamex = -1, lbName = null;
+let lbIdx = -1, lbName = null;
 function showLb(i) {
-  const p = photos[i]; if (!p) return;
-  lbNamex = i; lbName = p.name;
+  const p = view[i]; if (!p) return;
+  lbIdx = i; lbName = p.name;
   const img = $('lbImg');
   img.src = p.thumb;
   const hi = new Image(); hi.onload = () => { if (lbName === p.name) img.src = p.web; }; hi.src = p.web;
-  $('save').href = p.download; $('orig').href = p.original; $('origSize').textContent = (p.size >= 1e6 ? (p.size / 1e6).toFixed(1) + ' MB' : Math.round(p.size / 1e3) + ' KB');
-  $('lbNo').textContent = `No. ${pad(shotNo(p))} · ${fmt(p.time)}`;
+  $('save').href = p.download; $('orig').href = p.original; $('origSize').textContent = mb(p.size);
+  $('lbNo').textContent = `No. ${pad(rank.get(p.name))} · ${fmt(p.time)}`;
   $('prev').style.visibility = i > 0 ? 'visible' : 'hidden';
-  $('next').style.visibility = i < photos.length - 1 ? 'visible' : 'hidden';
+  $('next').style.visibility = i < view.length - 1 ? 'visible' : 'hidden';
 }
 function openLb(i) { $('lb').classList.add('open'); document.body.style.overflow = 'hidden'; showLb(i); history.pushState({ lb: 1 }, ''); }
 function closeLb() { $('lb').classList.remove('open'); document.body.style.overflow = ''; lbName = null; }
 $('lbClose').onclick = () => history.state?.lb ? history.back() : closeLb();
 addEventListener('popstate', () => { if ($('lb').classList.contains('open')) closeLb(); });
-$('prev').onclick = () => showLb(lbNamex - 1);
-$('next').onclick = () => showLb(lbNamex + 1);
+$('prev').onclick = () => showLb(lbIdx - 1);
+$('next').onclick = () => showLb(lbIdx + 1);
 addEventListener('keydown', (e) => {
   if (!$('lb').classList.contains('open')) return;
   if (e.key === 'Escape') $('lbClose').click();
-  if (e.key === 'ArrowLeft') showLb(lbNamex - 1);
-  if (e.key === 'ArrowRight') showLb(lbNamex + 1);
+  if (e.key === 'ArrowLeft') showLb(lbIdx - 1);
+  if (e.key === 'ArrowRight') showLb(lbIdx + 1);
 });
 let sx = null;
 $('stage').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
 $('stage').addEventListener('touchend', (e) => {
   if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
-  if (Math.abs(dx) > 50) showLb(lbNamex + (dx < 0 ? 1 : -1));
+  if (Math.abs(dx) > 50) showLb(lbIdx + (dx < 0 ? 1 : -1));
 });
 
-// ---------- live (polling the CDN-cached list) ----------
+// ---------- live (polling) ----------
 let first = true;
 async function poll() {
   try {

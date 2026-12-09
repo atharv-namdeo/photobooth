@@ -12,6 +12,7 @@ const path = require('path');
 const os = require('os');
 const { spawn, execFileSync } = require('child_process');
 const QRCode = require('qrcode');
+const { ZipArchive } = require('archiver');
 
 // ---------- config ----------
 const ROOT = path.join(__dirname, '..');
@@ -102,9 +103,10 @@ async function addPhoto(name, { announce = true } = {}) {
   const p = (async () => {
     const st = await waitStable(path.join(PHOTO_DIR, name));
     if (!st) return;
-    try { await makeVariant(name, 'thumb'); await makeVariant(name, 'web'); }
+    let webSize = st.size;
+    try { await makeVariant(name, 'thumb'); webSize = (await fsp.stat(await makeVariant(name, 'web'))).size; }
     catch (e) { console.warn('[process]', name, e.message); return; }
-    const entry = { name, time: st.mtimeMs, size: st.size };
+    const entry = { name, time: st.mtimeMs, size: st.size, webSize };
     photos.set(name, entry);
     if (announce) { console.log(`[+] ${name}  (${(st.size / 1e6).toFixed(1)} MB)  total ${photos.size}`); broadcast('photo', toJSON(entry)); }
   })().finally(() => pending.delete(key));
@@ -126,7 +128,7 @@ async function scan(announce) {
 
 const enc = encodeURIComponent;
 const toJSON = (p) => ({
-  name: p.name, time: p.time, size: p.size,
+  name: p.name, time: p.time, size: p.size, webSize: p.webSize,
   thumb: `/media/thumb/${enc(p.name)}`,
   web: `/media/web/${enc(p.name)}`,
   download: `/media/web/${enc(p.name)}?dl=1`,
@@ -220,6 +222,41 @@ function newName() {
   seq = (seq + 1) % 1000;
   return `PS26_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}_${z(seq, 3)}.jpg`;
 }
+// ZIP of selected photos (store-only: JPEGs don't compress), streamed as it's built
+const dlName = (name, kind) => `PhotoSummit26_${name.replace(/^PS26_/, '').replace(/\.[^.]+$/, '')}${kind === 'full' ? path.extname(name) : '.jpg'}`;
+async function readForm(req) {
+  const chunks = []; let n = 0;
+  for await (const c of req) { n += c.length; if (n > 2e6) throw new Error('too large'); chunks.push(c); }
+  return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+}
+async function sendZip(req, res) {
+  const form = await readForm(req);
+  const kind = form.get('quality') === 'original' ? 'full' : 'web';
+  const raw = form.get('names') || '';
+  const names = raw === '*' ? [...photos.keys()] : [...new Set(raw.split(/\r?\n/).map((x) => x.trim()).filter(Boolean))];
+  const list = names.filter((n) => safeName(encodeURIComponent(n)) && photos.has(n))
+    .sort((a, b) => photos.get(a).time - photos.get(b).time);
+  if (!list.length) return send(res, 400, { error: 'nothing selected' });
+  const d = new Date(), z = (x) => String(x).padStart(2, '0');
+  const stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`;
+  res.writeHead(200, {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': `attachment; filename="PhotoSummit26_${list.length}photos_${stamp}.zip"`,
+    'Cache-Control': 'no-store',
+  });
+  const zip = new ZipArchive({ store: true, forceZip64: false });
+  zip.on('warning', (e) => console.warn('[zip]', e.message));
+  zip.on('error', (e) => { console.error('[zip]', e.message); res.destroy(e); });
+  req.on('close', () => { if (!res.writableEnded) zip.abort(); });
+  zip.pipe(res);
+  for (const n of list) {
+    const file = kind === 'full' ? path.join(PHOTO_DIR, n) : await makeVariant(n, 'web');
+    zip.file(file, { name: dlName(n, kind), date: new Date(photos.get(n).time) });
+  }
+  await zip.finalize();
+  console.log(`[zip] ${list.length} ${kind} photo(s) → ${(zip.pointer() / 1e6).toFixed(1)} MB`);
+}
+
 function serveStatic(req, res, p) {
   for (const base of [PUBLIC_DIR, SHARED_DIR]) {
     const file = path.normalize(path.join(base, p));
@@ -245,8 +282,7 @@ async function publicRoutes(req, res, url) {
     const file = kind === 'full' ? path.join(PHOTO_DIR, name) : await makeVariant(name, kind);
     const headers = { 'Cache-Control': 'public, max-age=31536000, immutable' };
     if (url.searchParams.has('dl')) {
-      const base = name.replace(/\.[^.]+$/, '');
-      headers['Content-Disposition'] = `attachment; filename="PhotoSummit26_${base}${kind === 'full' ? path.extname(name) : '.jpg'}"`;
+      headers['Content-Disposition'] = `attachment; filename="${dlName(name, kind)}"`;
     }
     return sendFile(req, res, file, headers), true;
   }
@@ -258,6 +294,7 @@ async function publicRoutes(req, res, url) {
 const publicServer = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    if (url.pathname === '/api/zip' && req.method === 'POST') return await sendZip(req, res);
     if (!['GET', 'HEAD'].includes(req.method)) return send(res, 405, { error: 'read-only' });
     if (url.pathname === '/') { res.writeHead(302, { Location: '/gallery' }); return res.end(); }
     if (!(await publicRoutes(req, res, url))) send(res, 404, { error: 'not found' });
@@ -271,6 +308,7 @@ const adminServer = http.createServer(async (req, res) => {
   try {
     if (p === '/') return sendFile(req, res, path.join(PUBLIC_DIR, 'dashboard.html'), { 'Cache-Control': 'no-store' });
     if (await publicRoutes(req, res, url)) return;
+    if (p === '/api/zip' && req.method === 'POST') return await sendZip(req, res);
 
     if (p === '/api/info') {
       const link = SITE_URL || tunnel.url || `http://${lanAddress()}:${PUBLIC_PORT}/gallery`;
