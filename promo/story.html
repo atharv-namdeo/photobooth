@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PhotoSummit Story</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakarta+Sans:wght@500;700;800&family=Playfair+Display:ital,wght@0,400;1,400&display=block" rel="stylesheet">
+<style>
+  :root { --red: #d3212c; --ink: #f4f1ec; --ink2: #c9c4bd; --line: rgba(244,241,236,.25); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #0a0a0a; }
+  .s { position: relative; width: 1080px; height: 1920px; color: var(--ink); font-family: 'Plus Jakarta Sans', sans-serif;
+    background: radial-gradient(ellipse 80% 28% at 40% 22%, rgba(10,10,10,.85), transparent 75%),
+                radial-gradient(ellipse 85% 22% at 50% 84%, rgba(10,10,10,.9), transparent 80%),
+                #0a0a0a url('assets/scribble-story.jpg') center / cover no-repeat;
+    padding: 210px 84px 0; }
+  .c { position: absolute; width: 74px; height: 74px; border: 0 solid var(--red); }
+  .tl { top: 40px; left: 40px; border-top-width: 6px; border-left-width: 6px; }
+  .tr { top: 40px; right: 40px; border-top-width: 6px; border-right-width: 6px; }
+  .bl { bottom: 40px; left: 40px; border-bottom-width: 6px; border-left-width: 6px; }
+  .br { bottom: 40px; right: 40px; border-bottom-width: 6px; border-right-width: 6px; }
+
+  .brand { display: flex; align-items: center; gap: 20px; }
+  .brand img { height: 66px; }
+  .kicker { font-weight: 700; font-size: 21px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); line-height: 1.45; }
+  h1 { font-family: Anton, Impact, sans-serif; font-weight: 400; color: var(--red); font-size: 138px; line-height: .9; margin: 34px 0 0; white-space: nowrap; }
+  .big { font-weight: 800; font-size: 104px; line-height: .98; letter-spacing: -.02em; margin-top: 14px; }
+  .serif { font-family: 'Playfair Display', serif; font-style: italic; font-size: 44px; color: var(--ink2); margin-top: 16px; }
+
+  .shot { position: absolute; right: 70px; top: 850px; width: 420px; transform: rotate(4deg); background: var(--ink); padding: 16px 16px 64px; box-shadow: 0 30px 70px rgba(0,0,0,.7); }
+  .shot img { display: block; width: 100%; aspect-ratio: 9 / 13; object-fit: cover; object-position: 50% 30%; }
+  .shot .cap { position: absolute; left: 18px; bottom: 18px; font-family: 'Playfair Display', serif; font-style: italic; font-size: 26px; color: #222; }
+  .sticker { position: absolute; right: 400px; top: 826px; transform: rotate(-7deg); background: var(--red); color: #fff; padding: 14px 22px;
+    font-weight: 800; font-size: 26px; letter-spacing: .16em; text-transform: uppercase; box-shadow: 0 10px 30px rgba(0,0,0,.5); z-index: 2; }
+
+  .how { position: absolute; left: 84px; top: 940px; width: 470px; display: grid; gap: 28px; }
+  .how .n { font-family: Anton, Impact, sans-serif; color: var(--red); font-size: 58px; line-height: 1; }
+  .how .t { font-family: 'Playfair Display', serif; font-size: 38px; line-height: 1.15; margin-top: 4px; }
+  .how .d { font-size: 22px; color: var(--ink2); margin-top: 6px; line-height: 1.4; }
+
+  .when { position: absolute; left: 84px; right: 84px; top: 1515px; border-top: 2px solid var(--line); padding-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 40px; }
+  .label { font-weight: 800; color: var(--red); text-transform: uppercase; letter-spacing: .24em; font-size: 18px; }
+  .v { font-family: 'Playfair Display', serif; font-size: 32px; margin-top: 6px; }
+  .v small { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 20px; color: var(--ink2); margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="s">
+  <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+
+  <div class="brand">
+    <img src="assets/logo-stamp.png" alt="">
+    <div class="kicker">The Photography Club · VIT<br>presents</div>
+  </div>
+  <h1>PHOTOSUMMIT’26</h1>
+  <div class="big">Strike a pose.<br>Keep the shot.</div>
+  <div class="serif">Our live photo booth sends your photo straight to your phone.</div>
+
+  <div class="how">
+    <div><div class="n">01</div><div class="t">Pose at the booth</div><div class="d">Pro camera, poster frame, instant shot.</div></div>
+    <div><div class="n">02</div><div class="t">Scan the QR</div><div class="d">Your photos, live on your phone.</div></div>
+    <div><div class="n">03</div><div class="t">Save in HD</div><div class="d">Free. Originals too.</div></div>
+  </div>
+
+  <div class="sticker">Live photo booth</div>
+  <div class="shot"><img src="assets/sample-shot.jpg" alt=""><div class="cap">your shot, here.</div></div>
+
+  <div class="when">
+    <div><div class="label">Date</div><div class="v">December 12, 2026</div></div>
+    <div style="align-self:end"><img src="assets/sony-w.png" alt="Official camera partner: Sony" style="height:46px;display:block"></div>
+    <div><div class="label">Expert talk</div><div class="v">01:00 – 04:30 PM<small>Era Sezhiyan Auditorium</small></div></div>
+    <div><div class="label">Photography expo</div><div class="v">05:00 – 08:00 PM<small>Foodys</small></div></div>
+  </div>
+</div>
+</body>
+</html>

@@ -21,7 +21,7 @@ phones ─QR─► photobooth-peach-six.vercel.app ──redirect──► live 
 1. Laptop on a reliable internet connection (Ethernet or a strong hotspot; the **upload** speed matters).
 2. Double-click **`start.bat`**. The dashboard opens and the **Online** chip should go green within ~15 s.
 3. Shoot from the dashboard (Space / Enter / presenter clicker), **or** point your tether software (Imaging Edge, Lightroom, EOS Utility…) at the photos folder (`Folder` button). Anything saved there appears in the gallery automatically.
-4. Put the QR on the screen / print it: **https://photobooth-peach-six.vercel.app**
+4. Put the QR on the screen / print it: **https://photosummit26.vercel.app**
 
 Keep the laptop plugged in and set **sleep = Never** (sleep kills the tunnel).
 

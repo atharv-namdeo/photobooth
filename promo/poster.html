@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PhotoSummit Booth Poster (A3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakarta+Sans:wght@500;700;800&family=Playfair+Display:ital,wght@0,400;1,400&display=block" rel="stylesheet">
+<style>
+  @page { size: 297mm 420mm; margin: 0; }
+  :root { --red: #d3212c; --ink: #f4f1ec; --ink2: #c9c4bd; --line: rgba(244,241,236,.28); }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; background: #0a0a0a; }
+  .page { position: relative; width: 297mm; height: 420mm; overflow: hidden; color: var(--ink);
+    background: radial-gradient(ellipse 95% 38% at 30% 17%, rgba(10,10,10,.88), rgba(10,10,10,.55) 55%, transparent 80%), radial-gradient(ellipse 60% 30% at 50% 52%, rgba(10,10,10,.6), transparent 75%), #0a0a0a url('assets/scribble-print.jpg') center / cover no-repeat;
+    font-family: 'Plus Jakarta Sans', sans-serif; padding: 20mm 20mm 16mm; display: flex; flex-direction: column; }
+  /* corner brackets */
+  .c { position: absolute; width: 24mm; height: 24mm; border: 0 solid var(--red); }
+  .tl { top: 9mm; left: 9mm; border-top-width: 1.8mm; border-left-width: 1.8mm; }
+  .tr { top: 9mm; right: 9mm; border-top-width: 1.8mm; border-right-width: 1.8mm; }
+  .bl { bottom: 9mm; left: 9mm; border-bottom-width: 1.8mm; border-left-width: 1.8mm; }
+  .br { bottom: 9mm; right: 9mm; border-bottom-width: 1.8mm; border-right-width: 1.8mm; }
+
+  .logos { display: flex; align-items: center; justify-content: space-between; gap: 10mm; }
+  .logos .vit { height: 15mm; }
+  .logos .sony { height: 10mm; }
+  .logos .ps { height: 20mm; }
+  .kicker { margin-top: 12mm; font-weight: 700; font-size: 5mm; letter-spacing: .14em; text-transform: uppercase; line-height: 1.5; color: var(--ink2); }
+  h1 { font-family: Anton, Impact, sans-serif; font-weight: 400; color: var(--red); font-size: 37.5mm; line-height: .9; margin: 3mm 0 0; letter-spacing: .01em; white-space: nowrap; }
+  .sub { font-weight: 800; font-size: 19mm; line-height: 1; margin-top: 1mm; letter-spacing: -.01em; }
+  .tag { font-family: 'Playfair Display', serif; font-style: italic; font-size: 9mm; color: var(--ink2); margin-top: 4mm; }
+
+  .scan { flex: 1; display: grid; place-items: center; align-content: center; gap: 7mm; margin-top: 4mm; }
+  .qr { position: relative; width: 150mm; height: 150mm; background: #fff; padding: 11mm; }
+  .qr img { width: 100%; height: 100%; display: block; }
+  .qr .q { position: absolute; width: 16mm; height: 16mm; border: 0 solid var(--red); }
+  .qr .q1 { top: -6mm; left: -6mm; border-top-width: 1.6mm; border-left-width: 1.6mm; }
+  .qr .q2 { top: -6mm; right: -6mm; border-top-width: 1.6mm; border-right-width: 1.6mm; }
+  .qr .q3 { bottom: -6mm; left: -6mm; border-bottom-width: 1.6mm; border-left-width: 1.6mm; }
+  .qr .q4 { bottom: -6mm; right: -6mm; border-bottom-width: 1.6mm; border-right-width: 1.6mm; }
+  .label { font-weight: 800; color: var(--red); text-transform: uppercase; letter-spacing: .3em; font-size: 7mm; text-align: center; }
+  .url { font-weight: 700; font-size: 7.5mm; letter-spacing: .02em; margin-top: -3mm; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8mm; border-top: .5mm solid var(--line); padding-top: 7mm; }
+  .steps .n { font-family: Anton, Impact, sans-serif; color: var(--red); font-size: 12mm; line-height: 1; }
+  .steps .t { font-family: 'Playfair Display', serif; font-size: 8mm; line-height: 1.2; margin-top: 2mm; }
+  .steps .d { font-size: 4.2mm; color: var(--ink2); margin-top: 2mm; line-height: 1.45; }
+
+  .foot { display: flex; justify-content: space-between; font-size: 4.4mm; font-weight: 500; color: var(--ink2); margin-top: 9mm; }
+</style>
+</head>
+<body>
+<div class="page">
+  <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+
+  <div class="logos">
+    <img class="vit" src="assets/vit-w.png" alt="VIT">
+    <img class="sony" src="assets/sony-w.png" alt="Official camera partner Sony">
+    <img class="ps" src="assets/logo-stamp.png" alt="PhotoSummit">
+  </div>
+
+  <div class="kicker">Office of Students’ Welfare<br>The Photography Club presents</div>
+  <h1>PHOTOSUMMIT’26</h1>
+  <div class="sub">Photo Booth</div>
+  <div class="tag">Strike a pose. Scan. Keep the shot.</div>
+
+  <div class="scan">
+    <div class="label">Scan for your photos</div>
+    <div class="qr"><i class="q q1"></i><i class="q q2"></i><i class="q q3"></i><i class="q q4"></i><img src="assets/qr.svg" alt="QR code to the PhotoSummit gallery"></div>
+    <div class="url">photosummit26.vercel.app</div>
+  </div>
+
+  <div class="steps">
+    <div><div class="n">01</div><div class="t">Pose at the booth</div><div class="d">Your shot is framed and ready in seconds.</div></div>
+    <div><div class="n">02</div><div class="t">Scan this code</div><div class="d">Opens the live gallery on your phone. No app needed.</div></div>
+    <div><div class="n">03</div><div class="t">Save your photos</div><div class="d">High-quality or original files, one tap or all at once.</div></div>
+  </div>
+
+  <div class="foot">
+    <span>thephotographyclubvit</span><span>photography@vit.ac.in</span><span>@photographyclubvit</span>
+  </div>
+</div>
+</body>
+</html>
