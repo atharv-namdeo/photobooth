@@ -1,9 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "cleanUrls": true,
-  "redirects": [{ "source": "/gallery", "destination": "/", "permanent": false }],
+  "rewrites": [
+    { "source": "/", "destination": "/api/go" },
+    { "source": "/gallery", "destination": "/api/go" }
+  ],
   "headers": [
-    { "source": "/booth", "headers": [{ "key": "Permissions-Policy", "value": "camera=(self)" }, { "key": "X-Robots-Tag", "value": "noindex" }] },
     { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }
   ]
 }

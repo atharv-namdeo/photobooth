@@ -1,0 +1,333 @@
+// PhotoSummit'26 photobooth — runs on the booth laptop. Photos never leave this machine's disk.
+//
+//  ADMIN  http://localhost:3000          camera dashboard (bound to 127.0.0.1 only)
+//  PUBLIC http://localhost:3001/gallery  gallery + downloads; this port is what the tunnel exposes
+//
+//  cloudflared quick tunnel → https://<random>.trycloudflare.com → registered at SITE_URL (Vercel),
+//  so the QR (SITE_URL) always lands on the live gallery.
+const http = require('http');
+const fs = require('fs');
+const fsp = fs.promises;
+const path = require('path');
+const os = require('os');
+const { spawn, execFileSync } = require('child_process');
+const QRCode = require('qrcode');
+
+// ---------- config ----------
+const ROOT = path.join(__dirname, '..');
+(function loadEnv() {
+  const f = path.join(ROOT, '.env');
+  if (!fs.existsSync(f)) return;
+  for (const line of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+})();
+
+let sharp = null;
+try { sharp = require('sharp'); } catch { console.warn('[warn] sharp unavailable — serving originals as thumbnails'); }
+
+const ADMIN_PORT = Number(process.env.PORT) || 3000;
+const PUBLIC_PORT = Number(process.env.PUBLIC_PORT) || ADMIN_PORT + 1;
+const SITE_URL = (process.env.SITE_URL || '').replace(/\/$/, '');
+const BOOTH_KEY = process.env.BOOTH_KEY || '';
+const TUNNEL = process.env.TUNNEL !== 'off';
+const PHOTO_DIR = path.resolve(process.env.PHOTO_DIR || path.join(os.homedir(), 'Pictures', 'PhotoSummit26'));
+const CACHE_DIR = path.join(PHOTO_DIR, '.cache');
+const TRASH_DIR = path.join(PHOTO_DIR, '.trash');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const SHARED_DIR = path.join(ROOT, 'public');           // theme.css + assets (also deployed to Vercel)
+const IMG_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const SIZES = { thumb: { edge: 520, q: 72 }, web: { edge: 2560, q: 86 } };
+
+for (const d of [PHOTO_DIR, CACHE_DIR, TRASH_DIR]) fs.mkdirSync(d, { recursive: true });
+
+// ---------- network ----------
+function lanAddress() {
+  const skip = /vmware|virtual|vbox|hyper-v|vethernet|wsl|docker|loopback|bluetooth|tailscale|zerotier/i;
+  const c = [];
+  for (const [name, addrs] of Object.entries(os.networkInterfaces())) for (const a of addrs || []) {
+    if (a.family !== 'IPv4' || a.internal || a.address.startsWith('169.254.')) continue;
+    c.push({ name, address: a.address, score: (skip.test(name) ? 0 : 10) + (/wi-?fi|wlan|wireless/i.test(name) ? 5 : 0) });
+  }
+  c.sort((a, b) => b.score - a.score);
+  return c[0]?.address || 'localhost';
+}
+
+// ---------- photo index ----------
+const photos = new Map();   // name -> { name, time, size }
+const pending = new Map();
+const isImage = (n) => !n.startsWith('.') && IMG_EXT.has(path.extname(n).toLowerCase());
+const safeName = (n) => {
+  let d; try { d = decodeURIComponent(n || ''); } catch { return null; }
+  return d && !/[\\/]|\.\./.test(d) && isImage(d) ? d : null;
+};
+
+async function waitStable(file) {
+  let last = -1;
+  for (let i = 0; i < 30; i++) {           // tether software writes progressively
+    const st = await fsp.stat(file).catch(() => null);
+    if (!st) return null;
+    if (st.size > 0 && st.size === last) return st;
+    last = st.size;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  return fsp.stat(file).catch(() => null);
+}
+
+function variantPath(name, kind) { return path.join(CACHE_DIR, `${kind}-${name}.jpg`); }
+async function makeVariant(name, kind) {
+  const src = path.join(PHOTO_DIR, name);
+  if (!sharp) return src;
+  const out = variantPath(name, kind);
+  if (fs.existsSync(out)) return out;
+  if (!pending.has(out)) {
+    pending.set(out, (async () => {
+      const tmp = out + '.tmp';
+      const { edge, q } = SIZES[kind];
+      await sharp(src, { failOn: 'none' }).rotate()
+        .resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: q, mozjpeg: true }).toFile(tmp);
+      await fsp.rename(tmp, out);
+      return out;
+    })().finally(() => pending.delete(out)));
+  }
+  return pending.get(out);
+}
+
+async function addPhoto(name, { announce = true } = {}) {
+  if (photos.has(name)) return;
+  const key = 'add:' + name;
+  if (pending.has(key)) return pending.get(key);
+  const p = (async () => {
+    const st = await waitStable(path.join(PHOTO_DIR, name));
+    if (!st) return;
+    try { await makeVariant(name, 'thumb'); await makeVariant(name, 'web'); }
+    catch (e) { console.warn('[process]', name, e.message); return; }
+    const entry = { name, time: st.mtimeMs, size: st.size };
+    photos.set(name, entry);
+    if (announce) { console.log(`[+] ${name}  (${(st.size / 1e6).toFixed(1)} MB)  total ${photos.size}`); broadcast('photo', toJSON(entry)); }
+  })().finally(() => pending.delete(key));
+  pending.set(key, p);
+  return p;
+}
+function removePhoto(name) {
+  if (!photos.delete(name)) return;
+  console.log(`[-] ${name}`);
+  broadcast('remove', { name });
+}
+async function scan(announce) {
+  const names = (await fsp.readdir(PHOTO_DIR)).filter(isImage);
+  const set = new Set(names);
+  for (const n of photos.keys()) if (!set.has(n)) removePhoto(n);
+  // process sequentially so a big backlog doesn't spike RAM
+  for (const n of names) await addPhoto(n, { announce });
+}
+
+const enc = encodeURIComponent;
+const toJSON = (p) => ({
+  name: p.name, time: p.time, size: p.size,
+  thumb: `/media/thumb/${enc(p.name)}`,
+  web: `/media/web/${enc(p.name)}`,
+  download: `/media/web/${enc(p.name)}?dl=1`,
+  original: `/media/full/${enc(p.name)}?dl=1`,
+});
+const listJSON = () => [...photos.values()].sort((a, b) => b.time - a.time).map(toJSON);
+
+// ---------- live events for the dashboard (SSE; local only) ----------
+const clients = new Set();
+function broadcast(event, data) { const m = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`; for (const r of clients) r.write(m); }
+setInterval(() => { for (const r of clients) r.write(': ping\n\n'); }, 20000);
+
+// ---------- tunnel ----------
+const tunnel = { url: '', status: TUNNEL ? 'starting' : 'off', registered: false, error: '' };
+function findCloudflared() {
+  const cands = [process.env.CLOUDFLARED, 'cloudflared',
+    'C:\\Program Files (x86)\\cloudflared\\cloudflared.exe', 'C:\\Program Files\\cloudflared\\cloudflared.exe',
+    path.join(os.homedir(), 'AppData', 'Local', 'Microsoft', 'WinGet', 'Links', 'cloudflared.exe')].filter(Boolean);
+  for (const c of cands) { try { execFileSync(c, ['--version'], { stdio: 'ignore', timeout: 8000 }); return c; } catch {} }
+  return null;
+}
+async function register() {
+  if (!tunnel.url || !SITE_URL || !BOOTH_KEY) return;
+  try {
+    const r = await fetch(SITE_URL + '/api/register', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-booth-key': BOOTH_KEY },
+      body: JSON.stringify({ url: tunnel.url }), signal: AbortSignal.timeout(15000),
+    });
+    tunnel.registered = r.ok;
+    tunnel.error = r.ok ? '' : `register failed: ${r.status} ${await r.text()}`;
+    console.log(r.ok ? `[tunnel] registered with ${SITE_URL}` : `[tunnel] ${tunnel.error}`);
+  } catch (e) { tunnel.registered = false; tunnel.error = 'register: ' + e.message; console.warn('[tunnel]', tunnel.error); }
+}
+function startTunnel() {
+  const bin = findCloudflared();
+  if (!bin) { tunnel.status = 'missing'; tunnel.error = 'cloudflared not installed (winget install Cloudflare.cloudflared)'; console.warn('[tunnel]', tunnel.error); return; }
+  tunnel.status = 'starting'; tunnel.url = ''; tunnel.registered = false;
+  const cp = spawn(bin, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${PUBLIC_PORT}`], { windowsHide: true });
+  const onData = (buf) => {
+    const s = buf.toString();
+    const m = s.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+    if (m && m[0] !== tunnel.url) { tunnel.url = m[0]; console.log(`[tunnel] ${tunnel.url}`); }
+    if (/Registered tunnel connection/.test(s) && tunnel.url) { if (tunnel.status !== 'up') { tunnel.status = 'up'; register(); } }
+  };
+  cp.stdout.on('data', onData); cp.stderr.on('data', onData);
+  cp.on('exit', (code) => {
+    tunnel.status = 'down'; tunnel.registered = false;
+    console.warn(`[tunnel] cloudflared exited (${code}); restarting in 5s`);
+    setTimeout(startTunnel, 5000);
+  });
+  process.on('exit', () => { try { cp.kill(); } catch {} });
+}
+// re-register periodically (covers a Vercel cold start / registry hiccup) and self-check reachability
+setInterval(async () => {
+  if (tunnel.status !== 'up') return;
+  try {
+    const r = await fetch(tunnel.url + '/api/ping', { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(r.status);
+    tunnel.error = '';
+  } catch (e) { tunnel.error = 'tunnel unreachable: ' + e.message; }
+  register();
+}, 5 * 60 * 1000);
+
+// ---------- http helpers ----------
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+};
+function send(res, code, body, type = 'application/json') {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+function sendFile(req, res, file, extra = {}) {
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return send(res, 404, { error: 'not found' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, ...extra });
+    if (req.method === 'HEAD') return res.end();
+    fs.createReadStream(file).pipe(res);
+  });
+}
+function readBody(req, limit = 80e6) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let n = 0;
+    req.on('data', (c) => { n += c.length; if (n > limit) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks))); req.on('error', reject);
+  });
+}
+let seq = 0;
+function newName() {
+  const d = new Date(), z = (x, l = 2) => String(x).padStart(l, '0');
+  seq = (seq + 1) % 1000;
+  return `PS26_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}_${z(seq, 3)}.jpg`;
+}
+function serveStatic(req, res, p) {
+  for (const base of [PUBLIC_DIR, SHARED_DIR]) {
+    const file = path.normalize(path.join(base, p));
+    if (file.startsWith(base + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile())
+      return sendFile(req, res, file, { 'Cache-Control': 'public, max-age=3600' });
+  }
+  send(res, 404, { error: 'not found' });
+}
+
+// routes available on BOTH servers (read-only)
+async function publicRoutes(req, res, url) {
+  const p = url.pathname;
+  if (p === '/api/ping') return send(res, 200, { ok: true }), true;
+  if (p === '/gallery' || p === '/gallery/') return sendFile(req, res, path.join(PUBLIC_DIR, 'gallery.html'), { 'Cache-Control': 'no-store' }), true;
+  if (p === '/api/photos') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    return res.end(JSON.stringify(listJSON())), true;
+  }
+  const media = p.match(/^\/media\/(thumb|web|full)\/([^/]+)$/);
+  if (media) {
+    const [, kind, raw] = media; const name = safeName(raw);
+    if (!name || !photos.has(name)) return send(res, 404, { error: 'not found' }), true;
+    const file = kind === 'full' ? path.join(PHOTO_DIR, name) : await makeVariant(name, kind);
+    const headers = { 'Cache-Control': 'public, max-age=31536000, immutable' };
+    if (url.searchParams.has('dl')) {
+      const base = name.replace(/\.[^.]+$/, '');
+      headers['Content-Disposition'] = `attachment; filename="PhotoSummit26_${base}${kind === 'full' ? path.extname(name) : '.jpg'}"`;
+    }
+    return sendFile(req, res, file, headers), true;
+  }
+  if (/^\/(theme\.css|assets\/[\w.-]+)$/.test(p)) return serveStatic(req, res, p), true;
+  return false;
+}
+
+// ---------- PUBLIC server (exposed through the tunnel) ----------
+const publicServer = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  try {
+    if (!['GET', 'HEAD'].includes(req.method)) return send(res, 405, { error: 'read-only' });
+    if (url.pathname === '/') { res.writeHead(302, { Location: '/gallery' }); return res.end(); }
+    if (!(await publicRoutes(req, res, url))) send(res, 404, { error: 'not found' });
+  } catch (e) { console.error('[pub]', url.pathname, e.message); if (!res.headersSent) send(res, 500, { error: 'server error' }); }
+});
+
+// ---------- ADMIN server (localhost only) ----------
+const adminServer = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  try {
+    if (p === '/') return sendFile(req, res, path.join(PUBLIC_DIR, 'dashboard.html'), { 'Cache-Control': 'no-store' });
+    if (await publicRoutes(req, res, url)) return;
+
+    if (p === '/api/info') {
+      const link = SITE_URL || tunnel.url || `http://${lanAddress()}:${PUBLIC_PORT}/gallery`;
+      const qr = await QRCode.toString(link, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0b0b0b', light: '#ffffff' } });
+      return send(res, 200, { galleryUrl: link, qr, count: photos.size, photoDir: PHOTO_DIR, tunnel, lan: `http://${lanAddress()}:${PUBLIC_PORT}/gallery` });
+    }
+    if (p === '/api/events') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+      res.write(`retry: 2000\nevent: hello\ndata: ${JSON.stringify({ count: photos.size })}\n\n`);
+      clients.add(res); req.on('close', () => clients.delete(res));
+      return;
+    }
+    if (p === '/api/upload' && req.method === 'POST') {
+      const buf = await readBody(req);
+      if (buf.length < 1000 || buf[0] !== 0xff || buf[1] !== 0xd8) return send(res, 400, { error: 'expected JPEG' });
+      const name = newName();
+      await fsp.writeFile(path.join(PHOTO_DIR, name), buf);
+      await addPhoto(name);
+      const entry = photos.get(name);
+      return send(res, 201, entry ? toJSON(entry) : { name });
+    }
+    const del = p.match(/^\/api\/photos\/([^/]+)$/);
+    if (del && req.method === 'DELETE') {
+      const name = safeName(del[1]);
+      if (!name || !photos.has(name)) return send(res, 404, { error: 'not found' });
+      await fsp.rename(path.join(PHOTO_DIR, name), path.join(TRASH_DIR, `${Date.now()}_${name}`));
+      removePhoto(name);
+      return send(res, 200, { ok: true, movedTo: '.trash' });
+    }
+    if (p === '/api/open-folder' && req.method === 'POST') {
+      spawn('explorer.exe', [PHOTO_DIR], { detached: true, stdio: 'ignore' }).unref();
+      return send(res, 200, { ok: true });
+    }
+    serveStatic(req, res, p);
+  } catch (e) { console.error('[admin]', p, e.message); if (!res.headersSent) send(res, 500, { error: e.message }); }
+});
+
+// ---------- watch folder ----------
+fs.watch(PHOTO_DIR, (evt, file) => {
+  if (!file || !isImage(file)) return;
+  if (fs.existsSync(path.join(PHOTO_DIR, file))) addPhoto(file); else removePhoto(file);
+});
+setInterval(() => scan(true).catch(() => {}), 5000);   // safety net for missed fs events
+
+(async () => {
+  console.log(`Loading photos from ${PHOTO_DIR} …`);
+  await scan(false);
+  adminServer.listen(ADMIN_PORT, '127.0.0.1');
+  publicServer.listen(PUBLIC_PORT, '0.0.0.0');
+  const line = '─'.repeat(60);
+  console.log(`\n${line}\n  PHOTOSUMMIT'26 · PHOTO BOOTH`);
+  console.log(`${line}\n  Dashboard (this laptop):  http://localhost:${ADMIN_PORT}`);
+  console.log(`  QR link:                  ${SITE_URL || '(SITE_URL not set)'}`);
+  console.log(`  Same-Wi-Fi gallery:       http://${lanAddress()}:${PUBLIC_PORT}/gallery`);
+  console.log(`  Photos folder:            ${PHOTO_DIR}`);
+  console.log(`  Photos loaded:            ${photos.size}`);
+  if (!BOOTH_KEY || !SITE_URL) console.warn('  [!] BOOTH_KEY / SITE_URL missing in .env — QR link will not update');
+  console.log(`${line}\n`);
+  if (TUNNEL) startTunnel();
+})();

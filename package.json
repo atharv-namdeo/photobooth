@@ -1,15 +1,18 @@
 {
   "name": "photosummit-photobooth",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "PhotoSummit'26 photobooth: browser booth on any laptop + public download gallery (Vercel + Supabase Storage)",
+  "description": "PhotoSummit26 photobooth: laptop-hosted gallery (photos stay on laptop) behind a Cloudflare tunnel, stable QR link on Vercel",
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "setup": "node scripts/setup.mjs"
+    "start": "node local/server.js"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-    "qrcode": "^1.5.4"
+    "@vercel/blob": "^2.9.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6"
   }
 }

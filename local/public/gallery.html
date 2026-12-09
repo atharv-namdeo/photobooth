@@ -67,6 +67,7 @@
   .lb .foot { padding: 16px 18px 22px; padding-bottom: max(22px, env(safe-area-inset-bottom)); display: grid; gap: 10px; justify-items: center; }
   .save { display: inline-flex; align-items: center; gap: 10px; background: var(--red); color: #fff; text-decoration: none; padding: 15px 30px; font-weight: 800; font-size: 14px; letter-spacing: .16em; text-transform: uppercase; }
   .save:active { background: var(--red-deep); }
+  .orig { color: var(--ink-2); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; }
   .lb .tip { font-size: 12px; color: var(--ink-2); text-align: center; }
   footer { margin-top: 50px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 12px; color: var(--ink-2); }
 </style>
@@ -108,7 +109,8 @@
     <button class="nav next" id="next" aria-label="Next">→</button>
   </div>
   <div class="foot">
-    <a class="save" id="save" href="#">↓ Save full photo</a>
+    <a class="save" id="save" href="#">↓ Save photo</a>
+    <a class="orig" id="orig" href="#">Original camera file · <span id="origSize"></span></a>
     <div class="tip" id="tip">Swipe for more</div>
   </div>
 </div>
@@ -129,11 +131,11 @@ const esc = (s) => CSS.escape(s);
 function tile(p, fresh) {
   const b = document.createElement('button');
   b.className = 'tile' + (fresh ? ' fresh' : '');
-  b.dataset.id = p.id;
+  b.dataset.name = p.name;
   b.setAttribute('aria-label', 'Open photo taken at ' + fmt(p.time));
   b.innerHTML = `<img alt="" loading="lazy" decoding="async"><span class="no"><b>No.</b> <span class="n"></span> · ${fmt(p.time)}</span>`;
   const img = b.querySelector('img'); img.onload = () => img.classList.add('ok'); img.src = p.thumb;
-  b.onclick = () => openLb(photos.findIndex((x) => x.id === p.id));
+  b.onclick = () => openLb(photos.findIndex((x) => x.name === p.name));
   return b;
 }
 function sectionFor(k, prepend) {
@@ -157,28 +159,29 @@ function render() {
   numberTiles();
 }
 function numberTiles() {
-  const pos = new Map(photos.map((p, i) => [p.id, photos.length - i]));
-  document.querySelectorAll('.tile').forEach((t) => { const n = pos.get(t.dataset.id); if (n) t.querySelector('.n').textContent = pad(n); });
+  const pos = new Map(photos.map((p, i) => [p.name, photos.length - i]));
+  document.querySelectorAll('.tile').forEach((t) => { const n = pos.get(t.dataset.name); if (n) t.querySelector('.n').textContent = pad(n); });
 }
 
 function apply(list, first) {
   if (first || !photos.length) { photos = list; return render(); }
-  const have = new Set(photos.map((p) => p.id)), now = new Set(list.map((p) => p.id));
+  const have = new Set(photos.map((p) => p.name)), now = new Set(list.map((p) => p.name));
   // removals
-  for (const p of photos) if (!now.has(p.id)) {
-    const t = document.querySelector(`.tile[data-id="${esc(p.id)}"]`); const s = t?.closest('.section'); t?.remove();
+  for (const p of photos) if (!now.has(p.name)) {
+    const t = document.querySelector(`.tile[data-name="${esc(p.name)}"]`); const s = t?.closest('.section'); t?.remove();
     if (s && !s.querySelector('.tile')) s.remove();
-    if (lbId === p.id) closeLb();
+    if (lbName === p.name) closeLb();
   }
   // additions (oldest first so newest ends up on top)
-  const added = list.filter((p) => !have.has(p.id)).reverse();
+  const added = list.filter((p) => !have.has(p.name)).reverse();
   photos = list;
   if (!photos.length) return render();
   if ($('sections').querySelector('.empty')) return render();
   for (const p of added) {
     const grid = sectionFor(bucket(p.time), true);
     // keep order inside a section (ids sort by time)
-    const next = [...grid.children].find((t) => t.dataset.id < p.id);
+    const tm = new Map(photos.map((x) => [x.name, x.time]));
+    const next = [...grid.children].find((t) => (tm.get(t.dataset.name) ?? 0) < p.time);
     grid.insertBefore(tile(p, true), next || null);
   }
   $('count').textContent = photos.length;
@@ -192,42 +195,42 @@ $('newbar').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 addEventListener('scroll', () => { if (window.scrollY < 200 && pendingNew) { pendingNew = 0; $('newbar').classList.remove('show'); } }, { passive: true });
 
 // ---------- lightbox ----------
-let lbIdx = -1, lbId = null;
+let lbNamex = -1, lbName = null;
 function showLb(i) {
   const p = photos[i]; if (!p) return;
-  lbIdx = i; lbId = p.id;
+  lbNamex = i; lbName = p.name;
   const img = $('lbImg');
   img.src = p.thumb;
-  const hi = new Image(); hi.onload = () => { if (lbId === p.id) img.src = p.web; }; hi.src = p.web;
-  $('save').href = p.download;
+  const hi = new Image(); hi.onload = () => { if (lbName === p.name) img.src = p.web; }; hi.src = p.web;
+  $('save').href = p.download; $('orig').href = p.original; $('origSize').textContent = (p.size >= 1e6 ? (p.size / 1e6).toFixed(1) + ' MB' : Math.round(p.size / 1e3) + ' KB');
   $('lbNo').textContent = `No. ${pad(shotNo(p))} · ${fmt(p.time)}`;
   $('prev').style.visibility = i > 0 ? 'visible' : 'hidden';
   $('next').style.visibility = i < photos.length - 1 ? 'visible' : 'hidden';
 }
 function openLb(i) { $('lb').classList.add('open'); document.body.style.overflow = 'hidden'; showLb(i); history.pushState({ lb: 1 }, ''); }
-function closeLb() { $('lb').classList.remove('open'); document.body.style.overflow = ''; lbId = null; }
+function closeLb() { $('lb').classList.remove('open'); document.body.style.overflow = ''; lbName = null; }
 $('lbClose').onclick = () => history.state?.lb ? history.back() : closeLb();
 addEventListener('popstate', () => { if ($('lb').classList.contains('open')) closeLb(); });
-$('prev').onclick = () => showLb(lbIdx - 1);
-$('next').onclick = () => showLb(lbIdx + 1);
+$('prev').onclick = () => showLb(lbNamex - 1);
+$('next').onclick = () => showLb(lbNamex + 1);
 addEventListener('keydown', (e) => {
   if (!$('lb').classList.contains('open')) return;
   if (e.key === 'Escape') $('lbClose').click();
-  if (e.key === 'ArrowLeft') showLb(lbIdx - 1);
-  if (e.key === 'ArrowRight') showLb(lbIdx + 1);
+  if (e.key === 'ArrowLeft') showLb(lbNamex - 1);
+  if (e.key === 'ArrowRight') showLb(lbNamex + 1);
 });
 let sx = null;
 $('stage').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
 $('stage').addEventListener('touchend', (e) => {
   if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
-  if (Math.abs(dx) > 50) showLb(lbIdx + (dx < 0 ? 1 : -1));
+  if (Math.abs(dx) > 50) showLb(lbNamex + (dx < 0 ? 1 : -1));
 });
 
 // ---------- live (polling the CDN-cached list) ----------
 let first = true;
 async function poll() {
   try {
-    const r = await fetch('/api/photos');
+    const r = await fetch('/api/photos', { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status);
     const list = await r.json();
     $('live').classList.add('on');
