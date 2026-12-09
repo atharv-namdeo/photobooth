@@ -312,6 +312,11 @@ function shutterSound() {
 // ---------- capture ----------
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// PhotoSummit monogram, stamped top-right (transparent, 632x648)
+const logo = new Image();
+logo.src = '/assets/logo-stamp.png';
+logo.decode?.().catch(() => {});
+
 function drawPosterFrame(ctx, w, h) {
   const u = Math.min(w, h) / 100;           // 1% of short edge
   const inset = 3.2 * u, len = 9 * u, lw = Math.max(3, 0.75 * u);
@@ -335,6 +340,13 @@ function drawPosterFrame(ctx, w, h) {
   ctx.font = `700 ${1.9 * u}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${0.35 * u}px`;
   ctx.fillText('THE PHOTOGRAPHY CLUB · VIT', x, base);
+  // logo inside the top-right bracket, with a soft shadow so it reads on bright photos
+  if (logo.complete && logo.naturalWidth) {
+    const lh = 11 * u, lw = lh * logo.naturalWidth / logo.naturalHeight;
+    ctx.letterSpacing = '0px';
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 1.6 * u; ctx.shadowOffsetY = 0.25 * u;
+    ctx.drawImage(logo, w - inset - 3.2 * u - lw, inset + 3.2 * u, lw, lh);
+  }
   ctx.restore();
 }
 
