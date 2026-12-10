@@ -9,7 +9,7 @@
 <link rel="icon" href="/assets/monogram.png">
 <link rel="stylesheet" href="/theme.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap">
-<link rel="stylesheet" href="/studio.css?v=8">
+<link rel="stylesheet" href="/studio.css?v=9">
 <style>
   body { min-height: 100vh; }
   body.selecting { padding-bottom: 96px; }
@@ -313,7 +313,7 @@ function apply(list, first) {
     if (lbName === p.name) closeLb();
   }
   const added = list.filter((p) => !have.has(p.name));
-  photos = list; pruneSel(); rebuildView();
+  photos = list; pruneSel(); rebuildView(); syncLbArrows();
   if (!photos.length) return render();
   for (const p of added) placeTile(p, true);
   $('count').textContent = photos.length;
@@ -360,7 +360,7 @@ $('selAllBtn').onclick = () => { photos.forEach((p) => selected.add(p.name)); do
 $('selNoneBtn').onclick = () => { selected.clear(); document.querySelectorAll('.tile.sel').forEach((t) => t.classList.remove('sel')); renderSel(); };
 $('selDlBtn').onclick = () => openSheet(view.filter((p) => selected.has(p.name)), false);
 $('selCreateBtn').onclick = () => window.Studio?.open(view.filter((p) => selected.has(p.name)));
-$('lbCreate').onclick = () => { const p = view[lbIdx]; if (p) window.Studio?.open([p]); };
+$('lbCreate').onclick = () => { const p = lbPhoto(); if (p) window.Studio?.open([p]); };
 $('allBtn').onclick = () => openSheet(view.slice(), true);
 
 // ---------- download sheet ----------
@@ -421,6 +421,17 @@ $('optShare').onclick = async () => {
 
 // ---------- lightbox ----------
 let lbIdx = -1, lbName = null;
+// the viewer tracks its photo by NAME: new shots arriving (list re-sorted every few seconds)
+// must not change which photo Create / Save / arrows act on
+function lbPhoto() { return view.find((x) => x.name === lbName) || null; }
+function step(d) { const i = view.findIndex((x) => x.name === lbName); if (i >= 0) showLb(i + d); }
+function syncLbArrows() {
+  if (!$('lb').classList.contains('open')) return;
+  const i = view.findIndex((x) => x.name === lbName); lbIdx = i;
+  $('prev').style.visibility = i > 0 ? 'visible' : 'hidden';
+  $('next').style.visibility = i >= 0 && i < view.length - 1 ? 'visible' : 'hidden';
+  if (i >= 0) $('lbNo').textContent = `No. ${pad(rank.get(lbName))} · ${fmt(view[i].time)}`;
+}
 function showLb(i) {
   const p = view[i]; if (!p) return;
   lbIdx = i; lbName = p.name;
@@ -436,19 +447,19 @@ function openLb(i) { $('lb').classList.add('open'); document.body.style.overflow
 function closeLb() { $('lb').classList.remove('open'); document.body.style.overflow = ''; lbName = null; }
 $('lbClose').onclick = () => history.state?.lb ? history.back() : closeLb();
 addEventListener('popstate', () => { if (window.Studio?.isOpen()) return; if ($('lb').classList.contains('open')) closeLb(); });
-$('prev').onclick = () => showLb(lbIdx - 1);
-$('next').onclick = () => showLb(lbIdx + 1);
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
 addEventListener('keydown', (e) => {
   if (!$('lb').classList.contains('open')) return;
   if (e.key === 'Escape') $('lbClose').click();
-  if (e.key === 'ArrowLeft') showLb(lbIdx - 1);
-  if (e.key === 'ArrowRight') showLb(lbIdx + 1);
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
 });
 let sx = null;
 $('stage').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
 $('stage').addEventListener('touchend', (e) => {
   if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
-  if (Math.abs(dx) > 50) showLb(lbIdx + (dx < 0 ? 1 : -1));
+  if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
 });
 
 // ---------- live (polling) ----------
@@ -466,6 +477,6 @@ poll();
 setInterval(() => { if (!document.hidden) poll(); }, 6000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 </script>
-<script src="/studio.js?v=8"></script>
+<script src="/studio.js?v=9"></script>
 </body>
 </html>

@@ -407,9 +407,12 @@
       inp.value = v; inp.nextElementSibling.textContent = v > 0 && Number(inp.min) < 0 ? '+' + v : v;
     });
   }
+  let fpToken = 0;
   async function filterPreviews() {
-    const p = st.photos[st.cur]; let im;
+    const token = ++fpToken, p = st.photos[st.cur]; let im;
+    root.querySelectorAll('#stFilters .st-chip .i').forEach((i) => { i.style.backgroundImage = ''; });
     try { im = await loadImg(p.thumb); } catch { return; }
+    if (token !== fpToken || !isOpen()) return;
     for (const b of root.querySelectorAll('#stFilters .st-chip')) {
       const c = filterCanvas(im, b.dataset.v, 1, 140), sq = canvas(132, 132);
       cover(sq.getContext('2d'), c, 0, 0, 132, 132);
@@ -449,12 +452,14 @@
     catch (e) { if (e.name !== 'AbortError') save(); }
   }
   function isOpen() { return !!root && root.classList.contains('open'); }
-  function close() { root.classList.remove('open'); document.body.style.overflow = ''; }
+  function close() { rendering++; fpToken++; clearTimeout(fullTimer); root.classList.remove('open'); document.body.style.overflow = ''; }
   function open(photos, start = 0) {
     if (!photos?.length) return;
     if (!root) build();
     const list = photos.slice(0, 12), first = list.splice(Math.min(start, list.length - 1), 1)[0];
     st.photos = [first, ...list]; st.cur = 0;
+    rendering++; clearTimeout(fullTimer); queued = null;            // cancel renders of the previous session
+    stage.querySelector('canvas')?.remove(); last = null; lastQ = 'full';
     if (st.photos.length > 1 && st.layout === 'polaroid') st.layout = st.photos.length >= 3 ? 'strip' : 'story';
     renderRow();
     root.classList.add('open'); document.body.style.overflow = 'hidden';
