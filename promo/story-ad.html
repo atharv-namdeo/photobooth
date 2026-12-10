@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PhotoSummit Booth Ad</title>
+<!-- Animated 1080x1920 story ad. Frames are driven by render(t) (seconds), so render_ad.mjs can capture it
+     frame-exact. Open in a browser to preview: it plays on a loop. -->
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600&family=Plus+Jakarta+Sans:wght@500;700;800&family=Playfair+Display:ital,wght@0,400;1,400&display=block" rel="stylesheet">
+<style>
+  :root { --red: #d3212c; --ink: #f4f1ec; --ink2: #c9c4bd; --line: rgba(244,241,236,.25); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #0a0a0a; }
+  .s { position: relative; width: 1080px; height: 1920px; overflow: hidden; color: var(--ink); font-family: 'Plus Jakarta Sans', sans-serif; background: #0a0a0a; }
+  .bg { position: absolute; inset: -40px; background: radial-gradient(ellipse 80% 30% at 45% 25%, rgba(10,10,10,.8), transparent 75%),
+        radial-gradient(ellipse 85% 26% at 50% 80%, rgba(10,10,10,.85), transparent 80%), #0a0a0a url('assets/scribble-story.jpg') center / cover no-repeat; }
+  .a { position: absolute; will-change: transform, opacity; }
+  .c { position: absolute; width: 74px; height: 74px; border: 0 solid var(--red); z-index: 20; }
+  .tl { top: 40px; left: 40px; border-top-width: 6px; border-left-width: 6px; }
+  .tr { top: 40px; right: 40px; border-top-width: 6px; border-right-width: 6px; }
+  .bl { bottom: 40px; left: 40px; border-bottom-width: 6px; border-left-width: 6px; }
+  .br { bottom: 40px; right: 40px; border-bottom-width: 6px; border-right-width: 6px; }
+  .anton { font-family: Anton, Impact, sans-serif; font-weight: 400; }
+  .serif { font-family: 'Playfair Display', serif; font-style: italic; }
+  .kick { font-weight: 800; font-size: 22px; letter-spacing: .26em; text-transform: uppercase; }
+
+  /* ---- scene A: viewfinder ---- */
+  #vfTop { left: 60px; right: 60px; top: 300px; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 24px; letter-spacing: .12em; color: var(--ink2); }
+  #vfTop b { color: var(--red); }
+  #vf { left: 60px; top: 360px; width: 960px; height: 640px; overflow: hidden; background: #111; }
+  #vfImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .grid3 { position: absolute; inset: 0; background:
+      linear-gradient(90deg, transparent calc(33.33% - 1px), rgba(255,255,255,.35) 0, rgba(255,255,255,.35) calc(33.33% + 1px), transparent 0, transparent calc(66.66% - 1px), rgba(255,255,255,.35) 0, rgba(255,255,255,.35) calc(66.66% + 1px), transparent 0),
+      linear-gradient(0deg, transparent calc(33.33% - 1px), rgba(255,255,255,.35) 0, rgba(255,255,255,.35) calc(33.33% + 1px), transparent 0, transparent calc(66.66% - 1px), rgba(255,255,255,.35) 0, rgba(255,255,255,.35) calc(66.66% + 1px), transparent 0); }
+  #focus { left: 470px; top: 90px; width: 230px; height: 230px; border: 4px solid #fff; }
+  #focus i { position: absolute; width: 22px; height: 22px; border: 0 solid currentColor; }
+  #vfBrk i { position: absolute; width: 60px; height: 60px; border: 0 solid #fff; }
+  #vfBot { left: 60px; right: 60px; top: 1024px; display: flex; justify-content: space-between; font-weight: 700; font-size: 24px; letter-spacing: .12em; color: var(--ink2); }
+  .ticks { display: flex; gap: 12px; align-items: end; }
+  .ticks i { width: 3px; height: 14px; background: var(--ink2); }
+  .ticks i:nth-child(4) { height: 26px; background: var(--red); }
+  .num { left: 0; right: 0; top: 1150px; text-align: center; font-size: 400px; line-height: 1; color: var(--ink); }
+  #getReady { left: 0; right: 0; top: 1590px; text-align: center; }
+  #flash { inset: 0; background: #fff; z-index: 30; opacity: 0; }
+
+  /* ---- scene B: polaroids ---- */
+  .pol { width: 860px; background: var(--ink); padding: 22px 22px 96px; box-shadow: 0 40px 90px rgba(0,0,0,.75); left: 110px; top: 700px; }
+  .pol img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+  .pol .cap { position: absolute; left: 26px; bottom: 26px; font: 800 30px 'Plus Jakarta Sans', sans-serif; letter-spacing: .06em; color: #1a1a1a; }
+  .pol .cap b { color: var(--red); }
+  .pol .hand { position: absolute; right: 28px; bottom: 18px; font: 600 50px Caveat, cursive; color: #2a2a2a; }
+  .line1 { left: 84px; top: 240px; font-size: 158px; line-height: .95; white-space: nowrap; }
+  #sticker { left: 590px; top: 1395px; background: var(--red); color: #fff; padding: 18px 28px; font-weight: 800; font-size: 32px; letter-spacing: .16em; text-transform: uppercase; box-shadow: 0 12px 30px rgba(0,0,0,.5); z-index: 5; }
+  #bSub { left: 84px; top: 1530px; font-size: 44px; color: var(--ink2); }
+
+  /* ---- scene C: scan → phone ---- */
+  #cHead { left: 84px; top: 236px; }
+  #cHead .kick { color: var(--red); }
+  #cHead .t { font-size: 132px; line-height: 1; margin-top: 14px; white-space: nowrap; }
+  #qr { left: 70px; top: 560px; width: 360px; background: var(--ink); padding: 26px; box-shadow: 0 30px 70px rgba(0,0,0,.6); }
+  #qr img { display: block; width: 100%; }
+  #qr .lbl { text-align: center; color: #111; font-weight: 800; letter-spacing: .3em; margin-top: 14px; font-size: 22px; }
+  #scan { position: absolute; left: 14px; right: 14px; height: 6px; background: var(--red); box-shadow: 0 0 24px 6px rgba(211,33,44,.65); }
+  #steps { left: 70px; top: 1100px; width: 380px; display: grid; gap: 30px; }
+  .st { opacity: .3; }
+  .st .n { font-size: 58px; line-height: 1; color: var(--red); }
+  .st .t { font-family: 'Playfair Display', serif; font-size: 38px; line-height: 1.12; margin-top: 4px; }
+  .st .d { font-size: 22px; color: var(--ink2); margin-top: 6px; }
+  #phone { left: 488px; top: 520px; width: 530px; height: 1080px; border-radius: 70px; background: #050505; border: 14px solid #1d1c1c;
+    box-shadow: 0 0 0 3px #3a3838, 0 50px 120px rgba(0,0,0,.8); overflow: hidden; }
+  #phone .notch { position: absolute; left: 50%; top: 14px; width: 120px; height: 32px; margin-left: -60px; background: #000; border-radius: 20px; z-index: 4; }
+  .scr { position: absolute; inset: 0; padding: 64px 18px 0; background: #0b0b0b; }
+  .gh { display: flex; flex-direction: column; gap: 6px; padding: 0 6px; }
+  .gh .anton { color: var(--red); font-size: 44px; line-height: 1; }
+  .gh small { font-size: 15px; color: var(--ink2); letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
+  .pills { display: flex; gap: 8px; margin: 18px 6px 16px; }
+  .pills span { border: 1.5px solid var(--line); border-radius: 30px; padding: 7px 14px; font-size: 15px; font-weight: 700; color: var(--ink2); }
+  .pills span.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { position: relative; aspect-ratio: 3 / 2; overflow: hidden; background: #1a1a1a; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile .no { position: absolute; left: 8px; bottom: 6px; font-size: 13px; font-weight: 800; letter-spacing: .06em; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+  .tile .no b { color: var(--red); }
+  .tile .chk { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: var(--red); color: #fff; font: 800 18px/30px sans-serif; text-align: center; opacity: 0; }
+  .tile .ring { position: absolute; inset: 0; border: 4px solid var(--red); opacity: 0; }
+  #newBar { left: 16px; right: 16px; top: 60px; z-index: 3; background: var(--red); color: #fff; font-weight: 800; font-size: 18px; letter-spacing: .08em; padding: 14px 18px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  #sheet { left: 0; right: 0; bottom: 0; z-index: 3; background: #171616; border-top: 2px solid var(--line); border-radius: 26px 26px 0 0; padding: 22px 22px 40px; }
+  #sheet .row { display: flex; justify-content: space-between; font-weight: 700; color: var(--ink2); font-size: 18px; }
+  #saveBtn { margin-top: 18px; background: var(--red); color: #fff; text-align: center; font-weight: 800; font-size: 22px; letter-spacing: .12em; text-transform: uppercase; padding: 20px; border-radius: 14px; }
+  #toast { left: 50%; top: 470px; width: 360px; margin-left: -180px; z-index: 5; background: rgba(20,20,20,.95); border: 2px solid var(--line); border-radius: 22px; padding: 26px; text-align: center; }
+  #toast .ok { width: 70px; height: 70px; margin: 0 auto 12px; border-radius: 50%; background: var(--red); color: #fff; font: 800 40px/70px sans-serif; }
+  #toast b { display: block; font-size: 24px; }
+  #toast small { color: var(--ink2); font-size: 16px; }
+  .tap { left: 0; top: 0; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; border: 5px solid #fff; background: rgba(255,255,255,.25); z-index: 6; opacity: 0; }
+
+  /* ---- scene D: end card ---- */
+  #dBrand { left: 0; right: 0; top: 250px; display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
+  #dBrand img { height: 120px; }
+  #dBrand .kick { color: var(--ink2); font-size: 22px; line-height: 1.5; }
+  #dTitle { left: 0; right: 0; top: 530px; text-align: center; font-size: 150px; line-height: 1; color: var(--red); white-space: nowrap; }
+  #dTag { left: 0; right: 0; top: 720px; text-align: center; font-weight: 800; font-size: 76px; line-height: 1.02; letter-spacing: -.02em; }
+  #dSerif { left: 0; right: 0; top: 920px; text-align: center; font-size: 42px; color: var(--ink2); }
+  #dWhen { left: 84px; right: 84px; top: 1060px; border-top: 2px solid var(--line); padding-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; }
+  #dWhen > div { opacity: 0; }
+  .label { font-weight: 800; color: var(--red); text-transform: uppercase; letter-spacing: .24em; font-size: 19px; }
+  .v { font-family: 'Playfair Display', serif; font-size: 36px; margin-top: 6px; }
+  .v small { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 21px; color: var(--ink2); margin-top: 4px; }
+  #cta { left: 50%; top: 1440px; transform: translateX(-50%); background: var(--red); color: #fff; padding: 26px 46px; font-weight: 800; font-size: 34px; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="s" id="S">
+  <div class="bg a" id="bg"></div>
+  <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+
+  <!-- A: viewfinder + countdown -->
+  <div class="a" id="vfTop"><span><b>●</b> LIVE VIEW</span><span>1/200 · f/2.8 · ISO 400</span></div>
+  <div class="a" id="vf">
+    <img id="vfImg" src="assets/ad/c31.jpg" alt="">
+    <div class="grid3"></div>
+    <div class="a" id="focus"></div>
+    <div id="vfBrk"><i style="left:22px;top:22px;border-top-width:5px;border-left-width:5px"></i><i style="right:22px;top:22px;border-top-width:5px;border-right-width:5px"></i><i style="left:22px;bottom:22px;border-bottom-width:5px;border-left-width:5px"></i><i style="right:22px;bottom:22px;border-bottom-width:5px;border-right-width:5px"></i></div>
+  </div>
+  <div class="a" id="vfBot"><span id="afLbl">AF · SEARCHING</span><span class="ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>[ 47 ]</span></div>
+  <div class="a num anton" id="n3">3</div>
+  <div class="a num anton" id="n2">2</div>
+  <div class="a num anton" id="n1" style="color:var(--red)">1</div>
+  <div class="a kick" id="getReady" style="color:var(--ink2)">Strike a pose</div>
+
+  <!-- B: developed polaroids -->
+  <div class="a pol" id="p2"><img src="assets/ad/f32.jpg" alt=""><div class="cap">No. <b>TPC</b>032</div><div class="hand">squad ✦</div></div>
+  <div class="a pol" id="p3"><img src="assets/ad/f57.jpg" alt=""><div class="cap">No. <b>TPC</b>057</div><div class="hand">main character</div></div>
+  <div class="a pol" id="p1"><img id="p1img" src="assets/ad/f31.jpg" alt=""><div class="cap">No. <b>TPC</b>031</div><div class="hand">strike a pose ✦</div></div>
+  <div class="a line1 anton" id="bL1">STRIKE A POSE.</div>
+  <div class="a line1 anton" id="bL2" style="top:398px;color:var(--red)">KEEP THE SHOT.</div>
+  <div class="a" id="sticker">Live photo booth</div>
+  <div class="a serif" id="bSub">Pro camera. Poster frame. Instant.</div>
+
+  <!-- C: scan → your phone -->
+  <div class="a" id="cHead"><div class="kick">How it works</div><div class="t anton">SCAN · SEE · SAVE</div></div>
+  <div class="a" id="qr"><img src="assets/qr.svg" alt=""><div class="lbl">SCAN ME</div><div id="scan"></div></div>
+  <div class="a" id="steps">
+    <div class="st" id="st1"><div class="n anton">01</div><div class="t">Pose at the booth</div><div class="d">Pro camera, instant shot.</div></div>
+    <div class="st" id="st2"><div class="n anton">02</div><div class="t">Scan the QR</div><div class="d">Your photos, live on your phone.</div></div>
+    <div class="st" id="st3"><div class="n anton">03</div><div class="t">Save in HD</div><div class="d">Free. Originals too.</div></div>
+  </div>
+  <div class="a" id="phone">
+    <div class="notch"></div>
+    <div class="scr">
+      <div class="gh"><div class="anton">PHOTOSUMMIT’26</div><small>Live · 32 photos</small></div>
+      <div class="pills"><span class="on">Newest</span><span>Select</span><span>Create ✦</span><span>Save all</span></div>
+      <div class="tiles" id="tiles"></div>
+    </div>
+    <div class="a" id="newBar">● NEW SHOT · No. TPC059</div>
+    <div class="a" id="sheet"><div class="row"><span>1 selected</span><span>HD · 33 MP</span></div><div id="saveBtn">Save to Photos</div></div>
+    <div class="a" id="toast"><div class="ok">✓</div><b>Saved!</b><small>Full-res original</small></div>
+  </div>
+  <div class="a tap" id="tap1"></div>
+  <div class="a tap" id="tap2"></div>
+
+  <!-- D: end card -->
+  <div class="a" id="dBrand"><img src="assets/logo-stamp.png" alt=""><div class="kick">The Photography Club · VIT<br>presents</div></div>
+  <div class="a anton" id="dTitle">PHOTOSUMMIT’26</div>
+  <div class="a" id="dTag">Strike a pose.<br>Keep the shot.</div>
+  <div class="a serif" id="dSerif">Find the live photo booth at the summit.</div>
+  <div class="a" id="dWhen">
+    <div><div class="label">Date</div><div class="v">December 12, 2026</div></div>
+    <div style="align-self:end"><img src="assets/sony-w.png" alt="Sony" style="height:50px;display:block"></div>
+    <div><div class="label">Expert talk</div><div class="v">01:00 – 04:30 PM<small>Era Sezhiyan Auditorium</small></div></div>
+    <div><div class="label">Photography expo</div><div class="v">05:00 – 08:00 PM<small>Foodys</small></div></div>
+  </div>
+  <div class="a" id="cta">See you there →</div>
+
+  <div class="a" id="flash"></div>
+</div>
+
+<script>
+const DURATION = 15;
+const $ = (id) => document.getElementById(id);
+const k = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+const out3 = (x) => 1 - Math.pow(1 - x, 3);
+const inO = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = (x) => { const c = 1.9, c3 = c + 1; return 1 + c3 * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+function put(el, { o = 1, x = 0, y = 0, s = 1, r = 0, extra = '' } = {}) {
+  if (typeof el === 'string') el = $(el);
+  el.style.opacity = o;
+  el.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+  el.style.transform = `${extra} translate(${x}px, ${y}px) rotate(${r}deg) scale(${s})`;
+}
+// fade window: in over [a,a+fi], out over [b-fo,b]
+const win = (t, a, b, fi = .3, fo = .3) => Math.min(k(t, a, a + fi), 1 - k(t, b - fo, b));
+
+// phone gallery tiles
+const TH = [31, 32, 57, 48, 30, 58, 43, 55, 54, 56];
+$('tiles').innerHTML = TH.map((n) => `<div class="tile"><img src="assets/ad/t${n}.jpg" alt=""><div class="ring"></div><div class="chk">✓</div><div class="no">No. <b>TPC</b>0${n}</div></div>`).join('');
+const tiles = [...document.querySelectorAll('.tile')];
+
+function render(t) {
+  // corners snap in, background drifts
+  const cornerIn = out3(k(t, 0, .5));
+  document.querySelectorAll('.c').forEach((c, i) => {
+    const dx = (i % 2 ? 1 : -1) * 60 * (1 - cornerIn), dy = (i < 2 ? -1 : 1) * 60 * (1 - cornerIn);
+    c.style.transform = `translate(${dx}px, ${dy}px)`; c.style.opacity = cornerIn;
+  });
+  put('bg', { s: 1.06 - .05 * (t / DURATION), y: -20 * (t / DURATION) });
+
+  // ---------- A: viewfinder 0 – 3.0 ----------
+  const aOn = t < 3.0 ? k(t, .1, .5) : 0;
+  const aIn = out3(k(t, .1, .7));
+  put('vf', { o: aOn, s: lerp(.92, 1, aIn) });
+  put('vfTop', { o: aOn, y: 20 * (1 - aIn) }); put('vfBot', { o: aOn, y: -20 * (1 - aIn) });
+  $('vfImg').style.filter = `blur(${lerp(14, 0, inO(k(t, .3, 1.15)))}px)`;
+  $('vfImg').style.transform = `scale(${lerp(1.16, 1.05, k(t, 0, 3))})`;
+  const lock = t > 1.15;
+  put('focus', { s: lerp(1.5, 1, out3(k(t, .4, 1.1))) * (lock && t < 1.3 ? .94 : 1) });
+  $('focus').style.borderColor = lock ? 'var(--red)' : '#fff';
+  $('afLbl').innerHTML = lock ? '<b style="color:var(--red)">●</b> AF · LOCKED' : 'AF · SEARCHING';
+  $('vfTop').querySelector('b').style.opacity = (Math.floor(t * 2.5) % 2) ? .25 : 1;
+  [['n3', 1.2], ['n2', 1.8], ['n1', 2.4]].forEach(([id, a]) => {
+    const p = k(t, a, a + .55);
+    put(id, { o: p > 0 && p < 1 ? Math.min(1, p * 6) * (1 - k(t, a + .4, a + .55)) : 0, s: lerp(1.45, .95, out3(p)) });
+  });
+  put('getReady', { o: t < 3 ? win(t, .9, 3.0, .3, .2) : 0, y: 10 * (1 - out3(k(t, .9, 1.3))) });
+  $('flash').style.opacity = t >= 2.98 ? 1 - out3(k(t, 3.0, 3.5)) : 0;
+
+  // ---------- B: polaroids 3.0 – 6.6 ----------
+  const bOut = inO(k(t, 6.15, 6.6));
+  const bOn = t >= 3.0 ? 1 - bOut : 0;
+  const drop = back(k(t, 3.0, 3.55));
+  put('p1', { o: bOn, y: lerp(-80, 0, drop) - 260 * bOut, r: lerp(-8, -3, drop), s: lerp(1.08, 1, drop) * lerp(1, .9, k(t, 4.4, 5.0)) });
+  $('p1img').style.filter = `sepia(${1 - k(t, 3.1, 4.3)}) brightness(${lerp(.12, 1, out3(k(t, 3.05, 4.3)))}) contrast(${lerp(.7, 1, k(t, 3.1, 4.3))})`;
+  const fan = back(k(t, 4.4, 5.05));
+  put('p2', { o: t >= 4.4 ? bOn : 0, x: -150 * fan, y: lerp(0, 120, fan) - 260 * bOut, r: lerp(-3, -12, fan), s: .8 });
+  put('p3', { o: t >= 4.4 ? bOn : 0, x: 150 * fan, y: lerp(0, -70, fan) - 260 * bOut, r: lerp(-3, 9, fan), s: .8 });
+  const l1 = out3(k(t, 3.5, 3.95)), l2 = out3(k(t, 3.85, 4.3));
+  put('bL1', { o: Math.min(l1, bOn), x: lerp(-140, 0, l1), y: -200 * bOut });
+  put('bL2', { o: Math.min(l2, bOn), x: lerp(140, 0, l2), y: -200 * bOut });
+  const sk = k(t, 5.05, 5.35);
+  put('sticker', { o: Math.min(sk > 0 ? 1 : 0, bOn), s: lerp(2.2, 1, out3(sk)), r: lerp(-20, -7, out3(sk)), y: -260 * bOut });
+  put('bSub', { o: Math.min(out3(k(t, 5.4, 5.8)), bOn), y: 20 * (1 - out3(k(t, 5.4, 5.8))) - 200 * bOut });
+
+  // ---------- C: scan → phone 6.4 – 11.0 ----------
+  const cOut = inO(k(t, 10.6, 11.0));
+  const cOn = t >= 6.4 ? 1 - cOut : 0;
+  const cIn = out3(k(t, 6.4, 6.9));
+  put('cHead', { o: Math.min(cIn, cOn), y: lerp(40, 0, cIn) - 160 * cOut });
+  const qIn = back(k(t, 6.55, 7.05));
+  put('qr', { o: Math.min(k(t, 6.55, 6.75), cOn), s: lerp(.6, 1, qIn), r: lerp(-10, -3, qIn), x: -200 * cOut });
+  const sp = k(t, 7.0, 8.6), swing = (1 - Math.cos(sp * Math.PI * 4)) / 2;
+  $('scan').style.top = (14 + swing * 300) + 'px'; $('scan').style.opacity = sp > 0 && sp < 1 ? 1 : 0;
+  put('steps', { o: Math.min(out3(k(t, 6.8, 7.2)), cOn), y: lerp(30, 0, out3(k(t, 6.8, 7.2))) - 160 * cOut });
+  const stepAt = t < 7.6 ? 1 : t < 9.4 ? 2 : 3;
+  ['st1', 'st2', 'st3'].forEach((id, i) => { const on = i + 1 === stepAt; $(id).style.opacity = on ? 1 : .32; $(id).style.transform = `translateX(${on ? 14 : 0}px)`; });
+  const ph = back(k(t, 6.7, 7.35));
+  put('phone', { o: t >= 6.7 ? cOn : 0, y: lerp(1300, 0, ph) + 300 * cOut, r: lerp(8, 2, ph) });
+  tiles.forEach((el, i) => {
+    const p = k(t, 7.45 + i * .08, 7.75 + i * .08);
+    el.style.opacity = p; el.style.transform = `scale(${lerp(.7, 1, back(p))})`;
+  });
+  const nb = out3(k(t, 8.3, 8.6)) * (1 - k(t, 9.6, 9.9));
+  put('newBar', { o: nb, y: lerp(-80, 0, nb) });
+  // tap tile 0 → selected → sheet → tap save → toast
+  const sel = t >= 9.35;
+  tiles[0].querySelector('.ring').style.opacity = sel ? 1 : 0;
+  tiles[0].querySelector('.chk').style.opacity = sel ? 1 : 0;
+  tiles[0].querySelector('.chk').style.transform = `scale(${sel ? lerp(1.6, 1, out3(k(t, 9.35, 9.55))) : 1})`;
+  const tap = (id, at, x, y) => { const p = k(t, at - .25, at + .3); put(id, { o: p > 0 && p < 1 ? Math.min(1, p * 5) * (1 - k(t, at, at + .3)) : 0, s: lerp(1.3, .8, out3(k(t, at - .25, at))) * (t > at ? lerp(1, 1.5, k(t, at, at + .3)) : 1), extra: `translate(${x}px, ${y}px)` }); };
+  tap("tap1", 9.35, 488 + 14 + 18 + 115, 520 + 14 + 216 + 75);
+  const sh = out3(k(t, 9.55, 9.9));
+  put('sheet', { o: sh > 0 ? 1 : 0, y: lerp(260, 0, sh) });
+  tap('tap2', 10.05, 488 + 265, 520 + 1080 - 14 - 40 - 50);
+  const to = back(k(t, 10.15, 10.45));
+  put('toast', { o: k(t, 10.15, 10.25), s: lerp(.5, 1, to) });
+
+  // ---------- D: end card 10.9 – 15 ----------
+  const dB = back(k(t, 10.95, 11.45));
+  put('dBrand', { o: k(t, 10.95, 11.15), s: lerp(.6, 1, dB) });
+  const w = inO(k(t, 11.25, 11.8));
+  $('dTitle').style.clipPath = `inset(0 ${100 - w * 100}% 0 0)`; put('dTitle', { o: w > 0 ? 1 : 0, x: lerp(-30, 0, w) });
+  const tg = out3(k(t, 11.75, 12.2));
+  put('dTag', { o: tg, y: lerp(40, 0, tg) });
+  const sf = out3(k(t, 12.1, 12.5));
+  put('dSerif', { o: sf, y: lerp(20, 0, sf) });
+  put('dWhen', { o: t >= 12.3 ? 1 : 0 });
+  [...$('dWhen').children].forEach((el, i) => { const p = out3(k(t, 12.35 + i * .12, 12.75 + i * .12)); el.style.opacity = p; el.style.transform = `translateY(${lerp(24, 0, p)}px)`; });
+  const ct = back(k(t, 12.9, 13.3)), pulse = t > 13.3 ? 1 + .04 * Math.sin((t - 13.3) * 6) : 1;
+  put('cta', { o: k(t, 12.9, 13.0), s: lerp(.5, 1, ct) * pulse, extra: 'translateX(-50%)' });
+}
+
+window.ready = Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))]);
+window.render = render; window.DURATION = DURATION;
+// live preview when opened normally (the capture script adds ?capture)
+if (!location.search.includes('capture')) {
+  window.ready.then(() => { const t0 = performance.now(); const loop = (n) => { render(((n - t0) / 1000) % DURATION); requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
+} else render(0);
+</script>
+</body>
+</html>
