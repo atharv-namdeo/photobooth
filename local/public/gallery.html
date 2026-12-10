@@ -9,7 +9,7 @@
 <link rel="icon" href="/assets/monogram.png">
 <link rel="stylesheet" href="/theme.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap">
-<link rel="stylesheet" href="/studio.css?v=5">
+<link rel="stylesheet" href="/studio.css?v=6">
 <style>
   body { min-height: 100vh; }
   body.selecting { padding-bottom: 96px; }
@@ -47,6 +47,11 @@
   .tbtn[aria-pressed="true"] { border-color: var(--red); box-shadow: inset 0 -3px 0 var(--red); }
   .tbtn:disabled { opacity: .4; cursor: not-allowed; }
   .sortlbl { font-size: 10px; }
+  @media (max-width: 480px) {
+    .sortlbl { display: none; }
+    .toolbar { gap: 8px; flex-wrap: nowrap; }
+    .seg button, .tbtn { padding: 9px 9px; letter-spacing: .08em; }
+  }
 
   /* ---- grid ---- */
   .section { margin-top: 26px; }
@@ -461,6 +466,6 @@ poll();
 setInterval(() => { if (!document.hidden) poll(); }, 6000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 </script>
-<script src="/studio.js?v=5"></script>
+<script src="/studio.js?v=6"></script>
 </body>
 </html>

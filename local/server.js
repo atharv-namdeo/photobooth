@@ -94,6 +94,7 @@ async function makeVariant(name, kind) {
   if (fs.existsSync(out)) return out;
   if (!pending.has(out)) {
     pending.set(out, (async () => {
+      fs.mkdirSync(CACHE_DIR, { recursive: true });   // survives the cache folder being deleted
       const tmp = out + '.tmp';
       const { edge, q } = SIZES[kind];
       const base = sharp(src, { failOn: 'none' }).rotate()
@@ -192,7 +193,7 @@ function broadcast(event, data) { const m = `event: ${event}\ndata: ${JSON.strin
 setInterval(() => { for (const r of clients) r.write(': ping\n\n'); }, 20000);
 
 // ---------- tunnel ----------
-const tunnel = { url: '', status: TUNNEL ? 'starting' : 'off', registered: false, error: '' };
+const tunnel = { url: '', status: TUNNEL ? 'starting' : 'off', registered: false, error: '', fails: 0, proc: null };
 function findCloudflared() {
   const cands = [process.env.CLOUDFLARED, 'cloudflared',
     'C:\\Program Files (x86)\\cloudflared\\cloudflared.exe', 'C:\\Program Files\\cloudflared\\cloudflared.exe',
@@ -212,11 +213,24 @@ async function register() {
     console.log(r.ok ? `[tunnel] registered with ${SITE_URL}` : `[tunnel] ${tunnel.error}`);
   } catch (e) { tunnel.registered = false; tunnel.error = 'register: ' + e.message; console.warn('[tunnel]', tunnel.error); }
 }
+// one cleanup handler (Ctrl+C / window close) and a sweep for tunnels orphaned by a crash
+process.on('exit', () => { try { tunnel.proc?.kill(); } catch {} });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));
+function killStaleTunnels() {
+  if (process.platform !== 'win32') return;
+  try {
+    execFileSync('powershell.exe', ['-NoProfile', '-Command',
+      `Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" | Where-Object { $_.CommandLine -like '*127.0.0.1:${PUBLIC_PORT}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`],
+      { stdio: 'ignore', timeout: 15000 });
+  } catch {}
+}
+
 function startTunnel() {
   const bin = findCloudflared();
   if (!bin) { tunnel.status = 'missing'; tunnel.error = 'cloudflared not installed (winget install Cloudflare.cloudflared)'; console.warn('[tunnel]', tunnel.error); return; }
   tunnel.status = 'starting'; tunnel.url = ''; tunnel.registered = false;
   const cp = spawn(bin, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${PUBLIC_PORT}`], { windowsHide: true });
+  tunnel.proc = cp; tunnel.fails = 0;
   const onData = (buf) => {
     const s = buf.toString();
     const m = s.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
@@ -225,22 +239,32 @@ function startTunnel() {
   };
   cp.stdout.on('data', onData); cp.stderr.on('data', onData);
   cp.on('exit', (code) => {
-    tunnel.status = 'down'; tunnel.registered = false;
+    if (tunnel.proc !== cp) return;
+    tunnel.status = 'down'; tunnel.registered = false; tunnel.proc = null;
     console.warn(`[tunnel] cloudflared exited (${code}); restarting in 5s`);
     setTimeout(startTunnel, 5000);
   });
-  process.on('exit', () => { try { cp.kill(); } catch {} });
 }
-// re-register periodically (covers a Vercel cold start / registry hiccup) and self-check reachability
+// Watchdog: every minute check the public URL end-to-end. Quick tunnels can silently die (sleep,
+// Wi-Fi change); after 2 failed checks restart cloudflared → new URL → re-register with Vercel.
 setInterval(async () => {
-  if (tunnel.status !== 'up') return;
+  if (!TUNNEL || tunnel.status !== 'up' || !tunnel.url) return;
   try {
-    const r = await fetch(tunnel.url + '/api/ping', { signal: AbortSignal.timeout(8000) });
-    if (!r.ok) throw new Error(r.status);
-    tunnel.error = '';
-  } catch (e) { tunnel.error = 'tunnel unreachable: ' + e.message; }
-  register();
-}, 5 * 60 * 1000);
+    const r = await fetch(tunnel.url + '/api/ping', { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    tunnel.fails = 0; tunnel.error = '';
+    if (!tunnel.registered) register();
+  } catch (e) {
+    tunnel.fails++; tunnel.error = `tunnel unreachable (${tunnel.fails}): ${e.message}`;
+    console.warn('[tunnel]', tunnel.error);
+    if (tunnel.fails >= 2 && tunnel.proc) {
+      console.warn('[tunnel] restarting cloudflared for a fresh URL');
+      tunnel.status = 'starting'; tunnel.registered = false;
+      try { tunnel.proc.kill(); } catch {}          // exit handler restarts it
+    }
+  }
+}, 60 * 1000);
+setInterval(() => { if (tunnel.status === 'up') register(); }, 10 * 60 * 1000);   // refresh registry
 
 // ---------- http helpers ----------
 const MIME = {
@@ -418,5 +442,5 @@ setInterval(() => scan(true).catch(() => {}), 5000);   // safety net for missed 
   console.log(`  Photos loaded:            ${photos.size}`);
   if (!BOOTH_KEY || !SITE_URL) console.warn('  [!] BOOTH_KEY / SITE_URL missing in .env — QR link will not update');
   console.log(`${line}\n`);
-  if (TUNNEL) startTunnel();
+  if (TUNNEL) { killStaleTunnels(); startTunnel(); }
 })();
