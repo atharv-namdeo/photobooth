@@ -76,12 +76,12 @@ const safeName = (n) => {
 
 async function waitStable(file) {
   let last = -1;
-  for (let i = 0; i < 30; i++) {           // tether software writes progressively
+  for (let i = 0; i < 60; i++) {           // tether software writes progressively
     const st = await fsp.stat(file).catch(() => null);
     if (!st) return null;
     if (st.size > 0 && st.size === last) return st;
     last = st.size;
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, 220));
   }
   return fsp.stat(file).catch(() => null);
 }
@@ -152,11 +152,13 @@ async function addPhoto(name, { announce = true } = {}) {
   const p = (async () => {
     const st = await waitStable(path.join(PHOTO_DIR, name));
     if (!st) return;
-    let webSize = st.size;
-    try { await makeVariant(name, 'thumb'); webSize = (await fsp.stat(await makeVariant(name, 'web'))).size; }
+    try { await makeVariant(name, 'thumb'); }
     catch (e) { console.warn('[process]', name, e.message); return; }
-    makeVariant(name, 'clean').catch(() => {});     // pre-warm the unframed copy for the Studio
-    const entry = { name, time: st.mtimeMs, size: st.size, webSize };
+    const entry = { name, time: st.mtimeMs, size: st.size, webSize: undefined };
+    // big copies in the background (requests for them simply wait on the pending job)
+    makeVariant(name, 'web').then((f) => fsp.stat(f)).then((w) => { entry.webSize = w.size; })
+      .catch((e) => console.warn('[web]', name, e.message))
+      .finally(() => makeVariant(name, 'clean').catch(() => {}));
     photos.set(name, entry);
     if (announce) { console.log(`[+] ${name}  (${(st.size / 1e6).toFixed(1)} MB)  total ${photos.size}`); broadcast('photo', toJSON(entry)); }
   })().finally(() => pending.delete(key));
@@ -422,9 +424,13 @@ const adminServer = http.createServer(async (req, res) => {
 });
 
 // ---------- watch folder ----------
+const announced = new Set();
 fs.watch(PHOTO_DIR, (evt, file) => {
   if (!file || !isImage(file)) return;
-  if (fs.existsSync(path.join(PHOTO_DIR, file))) addPhoto(file); else removePhoto(file);
+  if (fs.existsSync(path.join(PHOTO_DIR, file))) {
+    if (!photos.has(file) && !announced.has(file)) { announced.add(file); broadcast('incoming', { name: file }); }
+    addPhoto(file);
+  } else removePhoto(file);
 });
 setInterval(() => scan(true).catch(() => {}), 5000);   // safety net for missed fs events
 
