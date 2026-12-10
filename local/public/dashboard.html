@@ -35,7 +35,15 @@
   /* ---- viewfinder ---- */
   .vf { grid-area: vf; --cl: 54px; --cw: 4px; --ci: -10px; display: grid; place-items: center; background: rgba(0,0,0,.55); min-height: 0; }
   .vf video { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .vf.mirror video { transform: scaleX(-1); }
+  .vf.mirror:not(.screen) video { transform: scaleX(-1); }
+  /* "Mirror camera app": live view captured from the Imaging Edge Remote window, cropped */
+  .vf.screen { overflow: hidden; }
+  .vf.screen video { position: absolute; max-width: none; object-fit: fill; }
+  .vf .cropper { position: absolute; inset: 0; z-index: 8; display: none; cursor: crosshair; }
+  .vf.cropping .cropper { display: block; }
+  .vf .cropper .box { position: absolute; border: 2px dashed var(--red-hot); background: rgba(211,33,44,.12); box-shadow: 0 0 0 9999px rgba(0,0,0,.55); }
+  .vf .cropper .msg { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); background: var(--red); color: #fff; font-weight: 800; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; padding: 8px 12px; pointer-events: none; white-space: nowrap; }
+  .mirrorrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .vf .grid3 { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s;
     background:
       linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,255,255,.22) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.22) 0 calc(66.66% + .5px), transparent 0),
@@ -147,6 +155,7 @@
   <section class="vf corners" id="vf" aria-label="Camera viewfinder">
     <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
     <video id="video" autoplay playsinline muted></video>
+    <div class="cropper" id="cropper"><div class="box" id="cropBox" hidden></div><div class="msg">Drag a box around the live view · Esc to cancel</div></div>
     <div class="grid3"></div>
     <div class="rec" id="clock"></div>
     <div class="meta" id="camMeta"></div>
@@ -190,6 +199,12 @@
     </div>
     <div class="controls">
       <div class="ctl"><span class="label">Camera</span><select id="camSel"><option>Loading…</option></select></div>
+      <div class="ctl"><span class="label">Live view</span>
+        <div class="mirrorrow">
+          <button class="tog" id="mirrorBtn" aria-pressed="false" title="Show the Imaging Edge Remote live view here (for shooting with the camera's own button)">Mirror camera app</button>
+          <button class="tog" id="cropBtn" hidden>Crop</button>
+        </div>
+      </div>
       <div class="ctl"><span class="label">Timer</span>
         <div class="seg" id="timerSeg">
           <button data-v="0">Off</button><button data-v="3">3s</button><button data-v="5">5s</button><button data-v="10">10s</button>
@@ -221,6 +236,7 @@ const store = {
 const state = {
   timer: store.get('timer', 3), mirror: store.get('mirror', true), frame: store.get('frame', true),
   grid: store.get('grid', false), sound: store.get('sound', true), deviceId: store.get('deviceId', ''), busy: false, stream: null,
+  mode: 'cam', screen: null,   // mode 'screen' = mirroring the Imaging Edge Remote window
 };
 
 function toast(msg, err) {
@@ -254,7 +270,83 @@ async function listCameras() {
   return devs;
 }
 
+// ---------- Mirror camera app (PC Remote mode) ----------
+// In PC Remote mode the camera's live view lives in Imaging Edge Remote. We capture that window
+// (screen share of one window) and crop it to the live-view area. Shots still come from the camera.
+let crop = store.get('mirrorCrop', null);      // normalised {x,y,w,h} of the captured window
+function layoutScreen() {
+  if (!vf.classList.contains('screen')) return;
+  const W = video.videoWidth, H = video.videoHeight; if (!W || !H) return;
+  const r = vf.getBoundingClientRect(), c = (vf.classList.contains('cropping') || !crop) ? { x: 0, y: 0, w: 1, h: 1 } : crop;
+  const s = Math.min(r.width / (c.w * W), r.height / (c.h * H));
+  const dw = W * s, dh = H * s;
+  Object.assign(video.style, { width: dw + 'px', height: dh + 'px',
+    left: (r.width / 2 - (c.x + c.w / 2) * dw) + 'px', top: (r.height / 2 - (c.y + c.h / 2) * dh) + 'px' });
+  // hide everything outside the crop box (Remote's toolbars/panels)
+  video.style.clipPath = `inset(${c.y * 100}% ${(1 - c.x - c.w) * 100}% ${(1 - c.y - c.h) * 100}% ${c.x * 100}%)`;
+}
+addEventListener('resize', layoutScreen);
+video.addEventListener('loadedmetadata', layoutScreen);
+video.addEventListener('resize', layoutScreen);
+function stopScreen(msg) {
+  if (state.mode !== 'screen') return;
+  state.screen?.getTracks().forEach((t) => t.stop());
+  state.screen = null; state.mode = 'cam';
+  vf.classList.remove('screen', 'cropping'); video.removeAttribute('style'); video.srcObject = null;
+  $('mirrorBtn').setAttribute('aria-pressed', false); $('cropBtn').hidden = true;
+  vf.classList.add('nocam'); $('emptyTitle').textContent = 'Live view off'; $('camMeta').textContent = '';
+  setShutterMode();
+  if (msg) toast(msg);
+}
+async function startScreen() {
+  try {
+    const st = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'window', frameRate: 30 }, audio: false, preferCurrentTab: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
+    if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
+    state.screen = st; state.mode = 'screen';
+    video.srcObject = st; await video.play().catch(() => {});
+    vf.classList.remove('nocam'); vf.classList.add('screen');
+    $('mirrorBtn').setAttribute('aria-pressed', true); $('cropBtn').hidden = false;
+    $('camMeta').innerHTML = '<b>●</b> Mirroring camera app · shoot with the camera button';
+    st.getVideoTracks()[0].onended = () => stopScreen('Live view mirror stopped');
+    setShutterMode(); layoutScreen();
+    if (!crop) startCrop();
+  } catch (e) { if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast('Could not mirror: ' + e.message, true); }
+}
+function setShutterMode() {
+  const screen = state.mode === 'screen';
+  $('shutter').disabled = screen || !state.stream;
+  $('shutter').title = screen ? 'Shoot with the camera’s own shutter button' : 'Take photo';
+  document.querySelector('.hint').innerHTML = screen
+    ? 'Shoot with the <b>camera’s shutter button</b><br>Shots pop up here in seconds<br><kbd>F</kbd> fullscreen · <kbd>G</kbd> grid'
+    : '<kbd>SPACE</kbd> or <kbd>ENTER</kbd> to shoot<br>Presenter clicker works too<br><kbd>F</kbd> fullscreen · <kbd>G</kbd> grid';
+}
+$('mirrorBtn').onclick = () => state.mode === 'screen' ? stopScreen() : startScreen();
+
+// crop editor: drag a rectangle over the full captured window
+function startCrop() { vf.classList.add('cropping'); $('cropBox').hidden = true; layoutScreen(); }
+function endCrop(save) { vf.classList.remove('cropping'); if (save) store.set('mirrorCrop', crop); layoutScreen(); }
+$('cropBtn').onclick = startCrop;
+(() => {
+  const el = $('cropper'), box = $('cropBox'); let a = null;
+  const norm = (e) => { const r = video.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
+  const draw = (p, q) => {
+    const r = video.getBoundingClientRect(), v = vf.getBoundingClientRect();
+    Object.assign(box.style, { left: (r.left - v.left + Math.min(p.x, q.x) * r.width) + 'px', top: (r.top - v.top + Math.min(p.y, q.y) * r.height) + 'px',
+      width: Math.abs(q.x - p.x) * r.width + 'px', height: Math.abs(q.y - p.y) * r.height + 'px' });
+  };
+  el.addEventListener('pointerdown', (e) => { a = norm(e); el.setPointerCapture(e.pointerId); box.hidden = false; draw(a, a); });
+  el.addEventListener('pointermove', (e) => { if (a) draw(a, norm(e)); });
+  el.addEventListener('pointerup', (e) => {
+    if (!a) return; const b = norm(e);
+    const c = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }; a = null;
+    if (c.w < 0.05 || c.h < 0.05) { crop = null; endCrop(true); toast('Showing the whole window (drag a bigger box to crop)'); return; }
+    crop = c; endCrop(true);
+  });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && vf.classList.contains('cropping')) { endCrop(false); } });
+})();
+
 async function startCamera(deviceId) {
+  if (state.mode === 'screen') return;
   if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
   const base = deviceId ? { deviceId: { exact: deviceId } } : {};
   const tries = [
@@ -269,13 +361,13 @@ async function startCamera(deviceId) {
       break;
     } catch (e) { lastErr = e; state.stream = null; }
   }
-  if (!state.stream && deviceId && lastErr?.name !== 'NotAllowedError') return startCamera(''); // saved camera gone: use default
+  // saved camera gone (e.g. α7C II switched to PC Remote): don't silently fall back to the laptop webcam
   if (!state.stream) {
     vf.classList.add('nocam');
     $('emptyTitle').textContent = lastErr?.name === 'NotAllowedError' ? 'Camera access blocked' : 'Camera not available';
     $('emptyMsg').textContent = lastErr?.name === 'NotAllowedError'
       ? 'Allow camera access in the browser address bar, then reload.'
-      : 'Shooting with the camera shutter (PC Remote)? That is fine: new shots appear here automatically. For live view, use USB Streaming mode or an HDMI capture card.';
+      : 'Shooting with the camera’s own button (PC Remote)? Click “Mirror camera app” on the right to show the Imaging Edge live view here. New shots pop up automatically.';
     $('shutter').disabled = true;
     return;
   }
@@ -288,11 +380,11 @@ async function startCamera(deviceId) {
   state.deviceId = s.deviceId || deviceId || '';
   store.set('deviceId', state.deviceId);
   $('camMeta').innerHTML = `<b>●</b> ${track.label.replace(/</g, '&lt;')} · ${s.width}×${s.height}`;
-  track.onended = () => { vf.classList.add('nocam'); $('emptyTitle').textContent = 'Camera disconnected'; $('shutter').disabled = true; toast('Camera disconnected', true); };
+  track.onended = () => { if (state.mode === 'screen') return; vf.classList.add('nocam'); $('emptyTitle').textContent = 'Camera disconnected'; $('shutter').disabled = true; toast('Camera disconnected', true); };
   await listCameras();
   $('camSel').value = state.deviceId;
 }
-$('camSel').onchange = (e) => startCamera(e.target.value);
+$('camSel').onchange = (e) => { stopScreen(); startCamera(e.target.value).then(setShutterMode); };
 navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
   const devs = await listCameras();
   if (vf.classList.contains('nocam') && devs.length) startCamera(state.deviceId && devs.some(d => d.deviceId === state.deviceId) ? state.deviceId : devs[0].deviceId);
@@ -378,6 +470,7 @@ function showCameraShot(p) {
 }
 
 async function capture() {
+  if (state.mode === 'screen') { toast('Shoot with the camera’s own shutter button'); return; }
   if (state.busy || !state.stream || $('shutter').disabled) return;
   state.busy = true; $('shutter').classList.add('busy');
   try {
