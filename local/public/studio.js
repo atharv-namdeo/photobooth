@@ -125,7 +125,10 @@
     const needW = w * c + h * sn, needH = w * sn + h * c;
     const k = Math.max(needW / src.width, needH / src.height) * (1 + g.zoom / 100 * 1.5);
     const dw = src.width * k, dh = src.height * k, ex = Math.max(0, (dw - needW) / 2), ey = Math.max(0, (dh - needH) / 2);
-    ctx.save(); ctx.translate(x + w / 2 - (g.px / 100) * ex, y + h / 2 - (g.py / 100) * ey); ctx.rotate(rad);
+    // vertical photo in a wide slot: default focus near the top third so heads/faces aren't cut
+    const bias = src.height > src.width && w > h ? -0.62 : 0;
+    const py = Math.max(-1, Math.min(1, g.py / 100 + bias));
+    ctx.save(); ctx.translate(x + w / 2 - (g.px / 100) * ex, y + h / 2 - py * ey); ctx.rotate(rad);
     ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, -dw / 2, -dh / 2, dw, dh); ctx.restore();
   }
   async function photo(ctx, p, x, y, w, h, o) {

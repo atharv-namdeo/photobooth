@@ -9,7 +9,7 @@
 <link rel="icon" href="/assets/monogram.png">
 <link rel="stylesheet" href="/theme.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap">
-<link rel="stylesheet" href="/studio.css?v=9">
+<link rel="stylesheet" href="/studio.css?v=10">
 <style>
   body { min-height: 100vh; }
   body.selecting { padding-bottom: 96px; }
@@ -65,6 +65,7 @@
   .tile { position: relative; background: #161515; aspect-ratio: 3 / 2; overflow: hidden; cursor: pointer; border: 0; padding: 0; width: 100%; outline-offset: -3px; }
   .tile img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s; opacity: 0; }
   .tile img.ok { opacity: 1; }
+  .tile img.tall { object-position: 50% 22%; }
   @media (hover: hover) { .tile:hover img { transform: scale(1.04); } }
   .tile .no { position: absolute; left: 0; bottom: 0; padding: 18px 10px 8px; width: 100%; text-align: left;
     background: linear-gradient(transparent, rgba(0,0,0,.75)); font-size: 10px; font-weight: 700; letter-spacing: .18em; color: var(--ink); }
@@ -263,7 +264,7 @@ function tile(p, fresh) {
   b.dataset.name = p.name; b.dataset.time = p.time;
   b.setAttribute('aria-label', 'Photo taken at ' + fmt(p.time));
   b.innerHTML = `<img alt="" loading="lazy" decoding="async"><span class="chk" aria-hidden="true"></span><span class="no">No. <b>TPC</b><span class="n"></span> · ${fmt(p.time)}</span>`;
-  const img = b.querySelector('img'); img.onload = () => img.classList.add('ok'); img.src = p.thumb;
+  const img = b.querySelector('img'); img.onload = () => { img.classList.add('ok'); img.classList.toggle('tall', img.naturalHeight > img.naturalWidth); }; img.src = p.thumb;
   b.onclick = () => selecting ? toggle(p.name, b) : openLb(view.findIndex((x) => x.name === p.name));
   return b;
 }
@@ -479,6 +480,6 @@ poll();
 setInterval(() => { if (!document.hidden) poll(); }, 6000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 </script>
-<script src="/studio.js?v=9"></script>
+<script src="/studio.js?v=10"></script>
 </body>
 </html>
