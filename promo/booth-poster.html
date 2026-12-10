@@ -49,6 +49,19 @@
     font-size: 18px; color: var(--ink2); }
   .foot b { color: var(--ink); font-weight: 800; }
 
+  /* ?story → 1080x1920 Instagram story (key content kept out of the top/bottom UI zones) */
+  body.story .page { width: 1080px; height: 1920px; padding: 190px 84px 0;
+    background: radial-gradient(ellipse 95% 25% at 30% 12%, rgba(10,10,10,.9), rgba(10,10,10,.5) 60%, transparent 85%),
+                radial-gradient(ellipse 90% 22% at 50% 80%, rgba(10,10,10,.9), transparent 85%), #0a0a0a url('assets/scribble-story.jpg') center / cover no-repeat; }
+  body.story .c { width: 74px; height: 74px; }
+  body.story .tl, body.story .tr { top: 40px; } body.story .bl, body.story .br { bottom: 40px; }
+  body.story .tl, body.story .bl { left: 40px; } body.story .tr, body.story .br { right: 40px; }
+  body.story .pre { font-size: 64px; margin-top: 30px; }
+  body.story h1 { font-size: 136px; }
+  body.story .panel { margin-top: 40px; }
+  body.story .bottom { grid-template-columns: 1fr 220px; margin-top: 56px; }
+  body.story .foot { bottom: 250px; left: 84px; right: 84px; font-size: 20px; flex-wrap: wrap; gap: 6px 20px; }
+
   /* ?art → illustration only */
   body.art { background: transparent; }
   body.art .page { width: auto; height: auto; padding: 0; background: none; }
@@ -240,6 +253,6 @@
 
   <div class="foot"><span><b>Dec 12, 2026</b></span><span>Expert talk 1:00–4:30 PM · Era Sezhiyan Auditorium</span><span>Expo 5–8 PM · Foodys</span></div>
 </div>
-<script>if (location.search.includes('art')) document.body.classList.add('art');</script>
+<script>if (location.search.includes('art')) document.body.classList.add('art'); if (location.search.includes('story')) document.body.classList.add('story');</script>
 </body>
 </html>

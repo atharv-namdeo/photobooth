@@ -16,4 +16,5 @@ if "booth" in jobs:   # cartoon booth poster + the illustration on its own
     run("--no-pdf-header-footer", f"--print-to-pdf={here / 'PhotoSummit26_Cartoon_Poster_A3.pdf'}", url("booth-poster.html"))
     run("--window-size=1123,1587", "--force-device-scale-factor=3.125", f"--screenshot={here / 'PhotoSummit26_Cartoon_Poster_A3_300dpi.png'}", url("booth-poster.html"))
     run("--window-size=1000,803", "--force-device-scale-factor=3", f"--screenshot={here / 'PhotoSummit26_Booth_Cartoon.png'}", url("booth-poster.html") + "?art")
+    run("--window-size=1080,1920", "--force-device-scale-factor=1", f"--screenshot={here / 'PhotoSummit26_Cartoon_Story.png'}", url("booth-poster.html") + "?story")
 print("done")
