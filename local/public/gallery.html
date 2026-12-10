@@ -8,6 +8,8 @@
 <meta name="description" content="PhotoSummit'26 photo booth: find and download your photos.">
 <link rel="icon" href="/assets/monogram.png">
 <link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap">
+<link rel="stylesheet" href="/studio.css?v=5">
 <style>
   body { min-height: 100vh; }
   body.selecting { padding-bottom: 96px; }
@@ -55,7 +57,7 @@
   .grid { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); }
   @media (min-width: 640px) { .grid { grid-template-columns: repeat(3, 1fr); gap: 14px; } }
   @media (min-width: 1000px) { .grid { grid-template-columns: repeat(4, 1fr); } }
-  .tile { position: relative; background: #161515; aspect-ratio: 4 / 5; overflow: hidden; cursor: pointer; border: 0; padding: 0; width: 100%; outline-offset: -3px; }
+  .tile { position: relative; background: #161515; aspect-ratio: 3 / 2; overflow: hidden; cursor: pointer; border: 0; padding: 0; width: 100%; outline-offset: -3px; }
   .tile img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s; opacity: 0; }
   .tile img.ok { opacity: 1; }
   @media (hover: hover) { .tile:hover img { transform: scale(1.04); } }
@@ -175,6 +177,7 @@
   <div class="info"><b id="selCount">0</b><span id="selInfo">selected</span></div>
   <button class="tbtn" id="selAllBtn">All</button>
   <button class="tbtn" id="selNoneBtn">Clear</button>
+  <button class="tbtn" id="selCreateBtn" disabled>✦ Create</button>
   <button class="tbtn red" id="selDlBtn" disabled>↓ Download</button>
   <button class="tbtn" id="selDoneBtn" aria-label="Exit select mode">✕</button>
 </div>
@@ -212,7 +215,7 @@
     <button class="nav next" id="next" aria-label="Next">→</button>
   </div>
   <div class="foot">
-    <a class="save" id="save" href="#">↓ Save photo</a>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><a class="save" id="save" href="#">↓ Save photo</a><button class="save" id="lbCreate" style="background:none;border:1px solid var(--ink);cursor:pointer">✦ Create</button></div>
     <a class="orig" id="orig" href="#">Original camera file · <span id="origSize"></span></a>
     <div class="tip" id="tip">Swipe for more</div>
   </div>
@@ -343,14 +346,16 @@ function pruneSel() { const now = new Set(photos.map((p) => p.name)); for (const
 function renderSel() {
   const list = photos.filter((p) => selected.has(p.name));
   $('selCount').textContent = list.length;
-  $('selInfo').textContent = list.length ? `selected · ~${mb(list.reduce((a, p) => a + (p.webSize || p.size), 0))}` : 'tap photos to select';
-  $('selDlBtn').disabled = !list.length;
+  $('selInfo').textContent = list.length ? `selected · ~${mb(list.reduce((a, p) => a + (p.webSize || p.size), 0))}` : 'tap photos to select · Create or Download';
+  $('selDlBtn').disabled = !list.length; $('selCreateBtn').disabled = !list.length;
 }
 $('selBtn').onclick = () => setSelecting(!selecting);
 $('selDoneBtn').onclick = () => setSelecting(false);
 $('selAllBtn').onclick = () => { photos.forEach((p) => selected.add(p.name)); document.querySelectorAll('.tile').forEach((t) => t.classList.add('sel')); renderSel(); };
 $('selNoneBtn').onclick = () => { selected.clear(); document.querySelectorAll('.tile.sel').forEach((t) => t.classList.remove('sel')); renderSel(); };
 $('selDlBtn').onclick = () => openSheet(view.filter((p) => selected.has(p.name)), false);
+$('selCreateBtn').onclick = () => window.Studio?.open(view.filter((p) => selected.has(p.name)));
+$('lbCreate').onclick = () => { const p = view[lbIdx]; if (p) window.Studio?.open([p]); };
 $('allBtn').onclick = () => openSheet(view.slice(), true);
 
 // ---------- download sheet ----------
@@ -425,7 +430,7 @@ function showLb(i) {
 function openLb(i) { $('lb').classList.add('open'); document.body.style.overflow = 'hidden'; showLb(i); history.pushState({ lb: 1 }, ''); }
 function closeLb() { $('lb').classList.remove('open'); document.body.style.overflow = ''; lbName = null; }
 $('lbClose').onclick = () => history.state?.lb ? history.back() : closeLb();
-addEventListener('popstate', () => { if ($('lb').classList.contains('open')) closeLb(); });
+addEventListener('popstate', () => { if (window.Studio?.isOpen()) return; if ($('lb').classList.contains('open')) closeLb(); });
 $('prev').onclick = () => showLb(lbIdx - 1);
 $('next').onclick = () => showLb(lbIdx + 1);
 addEventListener('keydown', (e) => {
@@ -456,5 +461,6 @@ poll();
 setInterval(() => { if (!document.hidden) poll(); }, 6000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 </script>
+<script src="/studio.js?v=5"></script>
 </body>
 </html>

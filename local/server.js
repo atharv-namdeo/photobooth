@@ -39,16 +39,17 @@ const TRASH_DIR = path.join(PHOTO_DIR, '.trash');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const SHARED_DIR = path.join(ROOT, 'public');           // theme.css + assets (also deployed to Vercel)
 const IMG_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
-const SIZES = { thumb: { edge: 520, q: 72 }, web: { edge: 2560, q: 86 } };
-// Photos that did NOT come from the dashboard (camera shutter / tether software) get the poster
-// frame + logo on their web copy. Originals are never modified. FRAME_TETHER=off disables.
-const FRAME_TETHER = process.env.FRAME_TETHER !== 'off';
+const SIZES = { thumb: { edge: 520, q: 72 }, web: { edge: 2560, q: 86 }, clean: { edge: 2048, q: 88 } };
+// The poster frame + logo is added to the WEB copy of every photo (originals are never modified).
+// 'clean' copies stay unframed for the gallery Studio. Dashboard shots taken with "Poster frame"
+// off are saved as *_nf.jpg and skipped. FRAME=off (or legacy FRAME_TETHER=off) disables framing.
+const FRAME_TETHER = (process.env.FRAME || process.env.FRAME_TETHER) !== 'off';
 const STAMP = {
   title: path.join(__dirname, 'stamp', 'title.png'),        // rendered at u = 100px
   subtitle: path.join(__dirname, 'stamp', 'subtitle.png'),
   logo: path.join(ROOT, 'public', 'assets', 'logo-stamp.png'),
 };
-const framed = (name) => FRAME_TETHER && !!sharp && !/^PS26_/.test(name);
+const framed = (name) => FRAME_TETHER && !!sharp && !/_nf\.[^.]+$/i.test(name);
 
 for (const d of [PHOTO_DIR, CACHE_DIR, TRASH_DIR]) fs.mkdirSync(d, { recursive: true });
 
@@ -153,6 +154,7 @@ async function addPhoto(name, { announce = true } = {}) {
     let webSize = st.size;
     try { await makeVariant(name, 'thumb'); webSize = (await fsp.stat(await makeVariant(name, 'web'))).size; }
     catch (e) { console.warn('[process]', name, e.message); return; }
+    makeVariant(name, 'clean').catch(() => {});     // pre-warm the unframed copy for the Studio
     const entry = { name, time: st.mtimeMs, size: st.size, webSize };
     photos.set(name, entry);
     if (announce) { console.log(`[+] ${name}  (${(st.size / 1e6).toFixed(1)} MB)  total ${photos.size}`); broadcast('photo', toJSON(entry)); }
@@ -178,6 +180,7 @@ const toJSON = (p) => ({
   name: p.name, time: p.time, size: p.size, webSize: p.webSize,
   thumb: `/media/thumb/${enc(p.name)}`,
   web: `/media/web/${enc(p.name)}`,
+  clean: `/media/clean/${enc(p.name)}`,
   download: `/media/web/${enc(p.name)}?dl=1`,
   original: `/media/full/${enc(p.name)}?dl=1`,
 });
@@ -322,7 +325,7 @@ async function publicRoutes(req, res, url) {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
     return res.end(JSON.stringify(listJSON())), true;
   }
-  const media = p.match(/^\/media\/(thumb|web|full)\/([^/]+)$/);
+  const media = p.match(/^\/media\/(thumb|web|clean|full)\/([^/]+)$/);
   if (media) {
     const [, kind, raw] = media; const name = safeName(raw);
     if (!name || !photos.has(name)) return send(res, 404, { error: 'not found' }), true;
@@ -333,7 +336,7 @@ async function publicRoutes(req, res, url) {
     }
     return sendFile(req, res, file, headers), true;
   }
-  if (/^\/(theme\.css|assets\/[\w.-]+)$/.test(p)) return serveStatic(req, res, p), true;
+  if (/^\/(theme\.css|studio\.(?:js|css)|assets\/[\w.@-]+)$/.test(p)) return serveStatic(req, res, p), true;
   return false;
 }
 
@@ -371,7 +374,8 @@ const adminServer = http.createServer(async (req, res) => {
     if (p === '/api/upload' && req.method === 'POST') {
       const buf = await readBody(req);
       if (buf.length < 1000 || buf[0] !== 0xff || buf[1] !== 0xd8) return send(res, 400, { error: 'expected JPEG' });
-      const name = newName();
+      let name = newName();
+      if (req.headers['x-frame'] === '0') name = name.replace(/\.jpg$/, '_nf.jpg');
       await fsp.writeFile(path.join(PHOTO_DIR, name), buf);
       await addPhoto(name);
       const entry = photos.get(name);

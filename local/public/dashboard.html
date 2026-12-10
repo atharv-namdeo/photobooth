@@ -395,12 +395,15 @@ async function capture() {
     ctx.drawImage(video, 0, 0, w, h);          // saved un-mirrored so text reads correctly
     shutterSound();
     $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
-    if (state.frame) drawPosterFrame(ctx, w, h);
+    // save the CLEAN shot (the laptop adds the poster frame to the gallery copy, and the
+    // gallery Studio needs the unframed image); the frame is drawn only on the on-screen review
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.93));
-    const local = URL.createObjectURL(blob);
+    if (state.frame) drawPosterFrame(ctx, w, h);
+    const preview = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.8));
+    const local = URL.createObjectURL(preview);
     $('review').innerHTML = `<img src="${local}" alt="">`;
     setTimeout(() => { $('review').innerHTML = ''; URL.revokeObjectURL(local); }, 2500);
-    const res = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+    const res = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'x-frame': state.frame ? '1' : '0' }, body: blob });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
   } catch (e) {
     toast('Capture failed: ' + e.message, true);
@@ -474,7 +477,7 @@ function connectEvents() {
   es.addEventListener('photo', (e) => {
     const p = JSON.parse(e.data);
     if (photos.some((x) => x.name === p.name)) return;
-    if (!/^PS26_/.test(p.name)) showCameraShot(p);   // shot with the camera's own shutter
+    if (!/^PS26_/.test(p.name)) showCameraShot(p); else setLatest(p, false);   // shot with the camera's own shutter
     photos.unshift(p); photos.sort((a, b) => b.time - a.time);
     const box = $('thumbs'); box.querySelector('.none')?.remove();
     box.prepend(thumbEl(p, true)); box.scrollLeft = 0;
