@@ -38,16 +38,41 @@
       const k = (l - 0.55) / 0.45; return [211 + 33 * k, 33 + 208 * k, 44 + 192 * k];
     },
   };
-  function filterCanvas(src, id, amount, maxEdge) {
+  // ---------- adjustments (Adjust tab) ----------
+  // tone sliders: -100..100 (fade/vignette/grain 0..100); applied after the filter
+  const TONES = [['bright', 'Brightness'], ['contrast', 'Contrast'], ['sat', 'Saturation'], ['warm', 'Warmth'], ['tint', 'Tint'],
+    ['hi', 'Highlights'], ['sh', 'Shadows'], ['fade', 'Fade', 0], ['vig', 'Vignette', 0], ['grain', 'Grain', 0]];
+  const GEOS = [['zoom', 'Zoom', 0], ['px', 'Move ↔'], ['py', 'Move ↕'], ['rot', 'Straighten']];
+  const TONE_KEYS = ['bright', 'contrast', 'sat', 'warm', 'tint', 'hi', 'sh', 'fade'];
+  const zeroAdj = () => Object.fromEntries(TONES.map(([k]) => [k, 0]));
+  const zeroGeo = () => ({ zoom: 0, px: 0, py: 0, rot: 0 });
+  function toneFn(a) {
+    if (!a || !TONE_KEYS.some((k) => a[k])) return null;
+    const B = a.bright * 0.55, C = 1 + a.contrast / 100 * 0.6, S = 1 + a.sat / 100, W = a.warm * 0.3, T = a.tint * 0.25;
+    const HI = a.hi / 100, SH = a.sh / 100, F = a.fade / 100;
+    return (r, g, b) => {
+      r += B; g += B; b += B;
+      if (HI || SH) { const l = Math.min(1, Math.max(0, lum(r, g, b) / 255)), k = SH * 80 * (1 - l) * (1 - l) + HI * 80 * l * l; r += k; g += k; b += k; }
+      if (C !== 1) { r = con(r, C); g = con(g, C); b = con(b, C); }
+      if (S !== 1) { const l = lum(r, g, b); r = l + (r - l) * S; g = l + (g - l) * S; b = l + (b - l) * S; }
+      r += W; b -= W; g -= T;
+      if (F) { r = r * (1 - F * 0.25) + F * 38; g = g * (1 - F * 0.25) + F * 38; b = b * (1 - F * 0.25) + F * 44; }
+      return [r, g, b];
+    };
+  }
+  function filterCanvas(src, id, amount, maxEdge, adj) {
     const s = Math.min(1, maxEdge / Math.max(src.width, src.height));
     const c = document.createElement('canvas'); c.width = Math.round(src.width * s); c.height = Math.round(src.height * s);
     const x = c.getContext('2d', { willReadFrequently: true });
     x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
-    if (id !== 'none' && amount > 0) {
-      const img = x.getImageData(0, 0, c.width, c.height), d = img.data, f = FX[id];
+    const f = id !== 'none' && amount > 0 ? FX[id] : null, t = toneFn(adj);
+    if (f || t) {
+      const img = x.getImageData(0, 0, c.width, c.height), d = img.data;
       for (let i = 0; i < d.length; i += 4) {
-        const r = d[i], g = d[i + 1], b = d[i + 2], o = f(r, g, b);
-        d[i] = r + (o[0] - r) * amount; d[i + 1] = g + (o[1] - g) * amount; d[i + 2] = b + (o[2] - b) * amount;
+        let r = d[i], g = d[i + 1], b = d[i + 2];
+        if (f) { const o = f(r, g, b); r += (o[0] - r) * amount; g += (o[1] - g) * amount; b += (o[2] - b) * amount; }
+        if (t) [r, g, b] = t(r, g, b);
+        d[i] = r; d[i + 1] = g; d[i + 2] = b;     // Uint8ClampedArray clamps
       }
       x.putImageData(img, 0, 0);
     }
@@ -61,11 +86,12 @@
     return imgCache.get(url);
   }
   const procCache = new Map();
-  async function processed(p, filter, amount) {
-    const k = `${p.name}|${filter}|${amount}`;
+  async function processed(p, o) {
+    const edge = o.maxEdge || 1700, tk = o.adj ? TONE_KEYS.map((k) => o.adj[k]).join(',') : '';
+    const k = `${p.name}|${o.filter}|${o.amount}|${tk}|${edge}`;
     if (!procCache.has(k)) {
-      if (procCache.size > 14) procCache.delete(procCache.keys().next().value);
-      procCache.set(k, loadImg(p.clean || p.web).then((im) => filterCanvas(im, filter, amount, 1700)));
+      if (procCache.size > 16) procCache.delete(procCache.keys().next().value);
+      procCache.set(k, loadImg(p.clean || p.web).then((im) => filterCanvas(im, o.filter, o.amount, edge, o.adj)));
     }
     return procCache.get(k);
   }
@@ -93,14 +119,24 @@
     const s = Math.max(w / src.width, h / src.height), sw = w / s, sh = h / s;
     ctx.drawImage(src, (src.width - sw) * pos, (src.height - sh) * pos, sw, sh, x, y, w, h);
   }
+  // cover the box, then apply this photo's zoom / move / straighten (always stays covered)
+  function place(ctx, src, x, y, w, h, g) {
+    const rad = (g.rot / 100) * 10 * Math.PI / 180, c = Math.abs(Math.cos(rad)), sn = Math.abs(Math.sin(rad));
+    const needW = w * c + h * sn, needH = w * sn + h * c;
+    const k = Math.max(needW / src.width, needH / src.height) * (1 + g.zoom / 100 * 1.5);
+    const dw = src.width * k, dh = src.height * k, ex = Math.max(0, (dw - needW) / 2), ey = Math.max(0, (dh - needH) / 2);
+    ctx.save(); ctx.translate(x + w / 2 - (g.px / 100) * ex, y + h / 2 - (g.py / 100) * ey); ctx.rotate(rad);
+    ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, -dw / 2, -dh / 2, dw, dh); ctx.restore();
+  }
   async function photo(ctx, p, x, y, w, h, o) {
-    const src = await processed(p, o.filter, o.amount);
+    const src = await processed(p, o);
+    const a = o.adj || {};
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-    cover(ctx, src, x, y, w, h, o.pos);
-    if (o.grain) { ctx.globalAlpha = 0.22; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = ctx.createPattern(noiseTile(), 'repeat'); ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-    if (o.vignette) {
-      const g = ctx.createRadialGradient(x + w / 2, y + h / 2, Math.min(w, h) * 0.3, x + w / 2, y + h / 2, Math.hypot(w, h) / 2);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    place(ctx, src, x, y, w, h, (o.geo && o.geo[p.name]) || zeroGeo());
+    if (a.grain > 0) { ctx.globalAlpha = 0.38 * a.grain / 100; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = ctx.createPattern(noiseTile(), 'repeat'); ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    if (a.vig > 0) {
+      const g = ctx.createRadialGradient(x + w / 2, y + h / 2, Math.min(w, h) * 0.28, x + w / 2, y + h / 2, Math.hypot(w, h) / 2);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${(0.8 * a.vig / 100).toFixed(3)})`); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
     }
     if (o.date) {   // retro film date stamp
       const d = new Date(p.time), fs = Math.max(12, Math.min(w, h) * 0.055);
@@ -228,10 +264,10 @@
       x.textAlign = 'left'; return c;
     },
     async classic(ps, o) {
-      const src = await processed(ps[0], o.filter, o.amount);
+      const src = await processed(ps[0], o);
       const s = Math.min(1, 2048 / Math.max(src.width, src.height)), W = Math.round(src.width * s), H = Math.round(src.height * s);
       const c = canvas(W, H), x = c.getContext('2d');
-      await photo(x, ps[0], 0, 0, W, H, { ...o, pos: 0.5, dateInset: 14 * Math.min(W, H) / 100 });
+      await photo(x, ps[0], 0, 0, W, H, { ...o, dateInset: 14 * Math.min(W, H) / 100 });
       await boothFrame(x, W, H, o.caption, o.filter === 'crimson' ? INK : RED); return c;
     },
   };
@@ -240,9 +276,9 @@
   // ---------- UI ----------
   const st = {
     photos: [], cur: 0, layout: 'polaroid', filter: 'none', amount: 1, caption: '', frame: 'white',
-    date: false, grain: false, vignette: false, pos: 0.5, tab: 'layout',
+    date: false, tab: 'layout', adj: zeroAdj(), geo: {},
   };
-  let root, stage, busy, rendering = 0, last = null;
+  let root, stage, busy, rendering = 0, last = null, lastQ = 'full', fullTimer;
   const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
   const canShare = (() => { try { return !!navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch { return false; } })();
@@ -254,7 +290,7 @@
       <div class="st-panel">
         <div class="st-photos" id="stPhotos"></div>
         <div class="st-tabs" role="tablist">
-          <button class="st-tab" role="tab" data-tab="layout">Layout</button><button class="st-tab" role="tab" data-tab="filter">Filter</button><button class="st-tab" role="tab" data-tab="edit">Edit</button>
+          <button class="st-tab" role="tab" data-tab="layout">Layout</button><button class="st-tab" role="tab" data-tab="filter">Filter</button><button class="st-tab" role="tab" data-tab="adjust">Adjust</button><button class="st-tab" role="tab" data-tab="edit">Edit</button>
         </div>
         <div class="st-pane" data-pane="layout"><div class="st-chips" id="stLayouts"></div></div>
         <div class="st-pane" data-pane="filter"><div class="st-chips" id="stFilters"></div>
@@ -262,8 +298,13 @@
         <div class="st-pane" data-pane="edit">
           <div class="st-row"><label for="stCap">Caption</label><input type="text" id="stCap" maxlength="40" placeholder="Write something…" autocomplete="off"></div>
           <div class="st-row"><span class="st-lbl">Frame</span><span id="stFrames" style="display:flex;gap:10px"></span></div>
-          <div class="st-row"><label for="stPos">Crop</label><input type="range" id="stPos" min="0" max="100" value="50"></div>
-          <div class="st-row"><span class="st-lbl">Extras</span><button class="st-tg" id="stDate">Date stamp</button><button class="st-tg" id="stGrain">Grain</button><button class="st-tg" id="stVig">Vignette</button></div>
+          <div class="st-row"><span class="st-lbl">Extras</span><button class="st-tg" id="stDate">Date stamp</button></div>
+        </div>
+        <div class="st-pane st-adj" data-pane="adjust">
+          <div class="st-h"><span>Light &amp; colour</span><button class="st-reset" id="stAdjReset">Reset</button></div>
+          <div id="stTones"></div>
+          <div class="st-h"><span>Crop · <b id="stGeoWho">this photo</b></span><button class="st-reset" id="stGeoReset">Reset</button></div>
+          <div id="stGeos"></div>
         </div>
       </div>
       <div class="st-foot"><button class="st-btn sec" id="stSave">↓ Save</button><button class="st-btn pri" id="stShare">Share ↗</button></div>
@@ -285,9 +326,24 @@
       b.onclick = () => { st.frame = k; sync(); draw(); }; return b;
     }));
     const amt = root.querySelector('#stAmt'); amt.oninput = () => { st.amount = amt.value / 100; draw(); };
-    const pos = root.querySelector('#stPos'); pos.oninput = () => { st.pos = pos.value / 100; draw(); };
+    const slider = (k, label, min, isGeo) => {
+      const r = el(`<div class="st-row st-sl"><label>${label}</label><input type="range" min="${min}" max="100" value="0" step="1" data-k="${k}" data-geo="${isGeo ? 1 : 0}"><output>0</output></div>`);
+      const inp = r.querySelector('input'), out = r.querySelector('output');
+      const set = (v) => {
+        if (isGeo) { const n = st.photos[st.cur].name; (st.geo[n] ||= zeroGeo())[k] = v; } else st.adj[k] = v;
+        out.textContent = v > 0 && min < 0 ? '+' + v : v;
+      };
+      inp.oninput = () => { set(Number(inp.value)); draw('fast'); };
+      inp.onchange = () => draw('full');
+      r.querySelector('label').ondblclick = () => { inp.value = 0; set(0); draw('full'); };
+      return r;
+    };
+    root.querySelector('#stTones').append(...TONES.map(([k, n, min = -100]) => slider(k, n, min, false)));
+    root.querySelector('#stGeos').append(...GEOS.map(([k, n, min = -100]) => slider(k, n, min, true)));
+    root.querySelector('#stAdjReset').onclick = () => { st.adj = zeroAdj(); syncSliders(); draw('full'); };
+    root.querySelector('#stGeoReset').onclick = () => { delete st.geo[st.photos[st.cur].name]; syncSliders(); draw('full'); };
     const cap = root.querySelector('#stCap'); cap.oninput = () => { st.caption = cap.value.trim(); draw(); };
-    for (const [id, k] of [['stDate', 'date'], ['stGrain', 'grain'], ['stVig', 'vignette']]) root.querySelector('#' + id).onclick = () => { st[k] = !st[k]; sync(); draw(); };
+    root.querySelector('#stDate').onclick = () => { st.date = !st.date; sync(); draw(); };
     root.querySelector('#stSave').onclick = save;
     const sh = root.querySelector('#stShare'); if (!canShare) sh.hidden = true; sh.onclick = share;
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) root.querySelector('#stClose').click(); });
@@ -303,14 +359,21 @@
     root.querySelectorAll('#stFilters .st-chip').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === st.filter));
     root.querySelectorAll('#stFrames .st-sw').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === st.frame));
     root.querySelector('#stDate').setAttribute('aria-pressed', st.date);
-    root.querySelector('#stGrain').setAttribute('aria-pressed', st.grain);
-    root.querySelector('#stVig').setAttribute('aria-pressed', st.vignette);
+    syncSliders();
     const u = used(), names = new Set(u.map((p) => p.name));
     root.querySelector('#stSub').textContent = `${layout().name} · ${u.length} photo${u.length > 1 ? 's' : ''}`;
     root.querySelectorAll('.st-ph').forEach((b, i) => {
       b.classList.toggle('cur', i === st.cur); b.classList.toggle('used', names.has(st.photos[i].name));
       const k = u.findIndex((p) => p.name === st.photos[i].name); b.querySelector('b').textContent = k >= 0 && u.length > 1 ? k + 1 : '';
       b.querySelector('b').hidden = !(k >= 0 && u.length > 1);
+    });
+  }
+  function syncSliders() {
+    const g = st.geo[st.photos[st.cur].name] || zeroGeo();
+    root.querySelector('#stGeoWho').textContent = st.photos.length > 1 ? `photo ${st.cur + 1} · tap another above` : 'this photo';
+    root.querySelectorAll('.st-sl input').forEach((inp) => {
+      const k = inp.dataset.k, v = inp.dataset.geo === '1' ? g[k] : (st.adj[k] ?? 0);
+      inp.value = v; inp.nextElementSibling.textContent = v > 0 && Number(inp.min) < 0 ? '+' + v : v;
     });
   }
   async function filterPreviews() {
@@ -322,30 +385,35 @@
       b.querySelector('.i').style.backgroundImage = `url(${sq.toDataURL('image/jpeg', 0.8)})`;
     }
   }
-  let queued = false;
-  function draw() {
-    if (queued) return; queued = true;
-    requestAnimationFrame(async () => {
-      queued = false; const token = ++rendering; busy.classList.add('on');
-      try {
-        await Promise.all(['104px Caveat', '40px Anton', '700 20px "Plus Jakarta Sans"'].map((f) => document.fonts?.load(f)));
-        const c = await T[st.layout](used(), st);
-        if (token !== rendering) return;
-        stage.querySelector('canvas')?.remove(); stage.prepend(c); last = c;
-      } catch (e) { console.error(e); }
-      finally { if (token === rendering) busy.classList.remove('on'); }
-    });
+  // draw('fast') = low-res preview while a slider moves; a full-quality render follows when it settles
+  let queued = null;
+  function draw(q = 'full') {
+    clearTimeout(fullTimer);
+    if (q === 'fast') fullTimer = setTimeout(() => draw('full'), 450);
+    const was = queued; queued = q === 'full' || was === 'full' ? 'full' : 'fast';
+    if (was) return;
+    requestAnimationFrame(() => { const qq = queued; queued = null; renderNow(qq); });
   }
+  async function renderNow(q) {
+    const token = ++rendering; busy.classList.add('on');
+    try {
+      await Promise.all(['104px Caveat', '40px Anton', '700 20px "Plus Jakarta Sans"'].map((f) => document.fonts?.load(f)));
+      const c = await T[st.layout](used(), { ...st, maxEdge: q === 'fast' ? 900 : 1700 });
+      if (token !== rendering) return null;
+      stage.querySelector('canvas')?.remove(); stage.prepend(c); last = c; lastQ = q;
+      return c;
+    } catch (e) { console.error(e); return null; }
+    finally { if (token === rendering) busy.classList.remove('on'); }
+  }
+  async function finalCanvas() { clearTimeout(fullTimer); if (lastQ !== 'full' || !last) await renderNow('full'); return last; }
   const fileName = () => `PhotoSummit26_${st.layout}_${(st.photos[st.cur].name || 'photo').replace(/\.[^.]+$/, '').replace(/^PS26_/, '').slice(-24)}.jpg`;
-  const blob = () => new Promise((r) => last.toBlob(r, 'image/jpeg', 0.92));
+  const blob = async () => { const c = await finalCanvas(); return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92)); };
   async function save() {
-    if (!last) return;
     const b = await blob(), url = URL.createObjectURL(b), a = document.createElement('a');
     a.href = url; a.download = fileName(); document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
   async function share() {
-    if (!last) return;
     try { await navigator.share({ files: [new File([await blob()], fileName(), { type: 'image/jpeg' })], title: "PhotoSummit'26" }); }
     catch (e) { if (e.name !== 'AbortError') save(); }
   }

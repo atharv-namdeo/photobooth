@@ -73,3 +73,16 @@
   .st-foot { padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   .st-btn { padding: 13px 8px; }
 }
+
+/* Adjust tab */
+.st-adj { max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; }
+@media (min-width: 900px) { .st-adj { max-height: none; } }
+.st-h { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 2px; font: 800 10px var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-2); }
+.st-h b { color: var(--ink); font-weight: 800; }
+.st-h + div + .st-h { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.st-reset { background: none; border: 1px solid var(--line); color: var(--ink-2); padding: 5px 9px; cursor: pointer; font: 700 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.st-reset:hover { color: var(--ink); border-color: var(--red); }
+.st-sl { margin: 4px 0; flex-wrap: nowrap; }
+.st-sl label { color: var(--ink) !important; font-weight: 700 !important; letter-spacing: .08em !important; min-width: 92px !important; cursor: default; user-select: none; }
+.st-sl input[type=range] { min-width: 0; }
+.st-sl output { width: 38px; text-align: right; font: 700 12px var(--sans); color: var(--ink-2); font-variant-numeric: tabular-nums; }
