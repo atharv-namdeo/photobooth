@@ -288,6 +288,11 @@
       <div class="st-bar"><div><div class="t">STUDIO</div><div class="s" id="stSub"></div></div><span class="grow"></span><button class="st-x" id="stClose" aria-label="Close">✕</button></div>
       <div class="st-stage" id="stStage"><span class="st-busy" id="stBusy">Rendering</span></div>
       <div class="st-panel">
+        <div class="st-order" id="stOrder" hidden>
+          <button class="st-mv" id="stLeft" aria-label="Move selected photo earlier">◀</button>
+          <span class="st-ord-txt" id="stOrdTxt"></span>
+          <button class="st-mv" id="stRight" aria-label="Move selected photo later">▶</button>
+        </div>
         <div class="st-photos" id="stPhotos"></div>
         <div class="st-tabs" role="tablist">
           <button class="st-tab" role="tab" data-tab="layout">Layout</button><button class="st-tab" role="tab" data-tab="filter">Filter</button><button class="st-tab" role="tab" data-tab="adjust">Adjust</button><button class="st-tab" role="tab" data-tab="edit">Edit</button>
@@ -344,6 +349,8 @@
     root.querySelector('#stGeoReset').onclick = () => { delete st.geo[st.photos[st.cur].name]; syncSliders(); draw('full'); };
     const cap = root.querySelector('#stCap'); cap.oninput = () => { st.caption = cap.value.trim(); draw(); };
     root.querySelector('#stDate').onclick = () => { st.date = !st.date; sync(); draw(); };
+    root.querySelector('#stLeft').onclick = () => move(-1);
+    root.querySelector('#stRight').onclick = () => move(1);
     root.querySelector('#stSave').onclick = save;
     const sh = root.querySelector('#stShare'); if (!canShare) sh.hidden = true; sh.onclick = share;
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) root.querySelector('#stClose').click(); });
@@ -351,7 +358,24 @@
   }
 
   const layout = () => LAYOUTS.find((l) => l.id === st.layout);
-  function used() { const ps = [st.photos[st.cur], ...st.photos.filter((_, i) => i !== st.cur)]; return ps.slice(0, layout().max); }
+  function used() { return st.photos.slice(0, layout().max); }
+  function renderRow() {
+    const row = root.querySelector('#stPhotos'); row.innerHTML = '';
+    root.querySelector('#stOrder').hidden = st.photos.length < 2;
+    if (st.photos.length < 2) return;
+    st.photos.forEach((p, i) => {
+      const b = el(`<button class="st-ph" style="background-image:url('${esc(p.thumb)}')" aria-label="Photo ${i + 1}"><b></b></button>`);
+      b.onclick = () => { st.cur = i; sync(); filterPreviews(); };
+      row.appendChild(b);
+    });
+  }
+  function move(dir) {
+    const j = st.cur + dir;
+    if (j < 0 || j >= st.photos.length) return;
+    [st.photos[st.cur], st.photos[j]] = [st.photos[j], st.photos[st.cur]];
+    st.cur = j; renderRow(); sync(); draw();
+    root.querySelectorAll('.st-ph')[j]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   function sync() {
     root.querySelectorAll('.st-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === st.tab));
     root.querySelectorAll('.st-pane').forEach((p) => p.classList.toggle('on', p.dataset.pane === st.tab));
@@ -364,9 +388,16 @@
     root.querySelector('#stSub').textContent = `${layout().name} · ${u.length} photo${u.length > 1 ? 's' : ''}`;
     root.querySelectorAll('.st-ph').forEach((b, i) => {
       b.classList.toggle('cur', i === st.cur); b.classList.toggle('used', names.has(st.photos[i].name));
-      const k = u.findIndex((p) => p.name === st.photos[i].name); b.querySelector('b').textContent = k >= 0 && u.length > 1 ? k + 1 : '';
-      b.querySelector('b').hidden = !(k >= 0 && u.length > 1);
+      b.querySelector('b').textContent = i < u.length ? i + 1 : '–';
     });
+    if (st.photos.length > 1) {
+      const max = layout().max, inUse = st.cur < u.length;
+      root.querySelector('#stOrdTxt').innerHTML = max === 1
+        ? `<b>${layout().name}</b> uses the first photo · move one to the front`
+        : inUse ? `Photo in <b>slot ${st.cur + 1}</b> of ${u.length} · ◀ ▶ to rearrange` : `<b>Not in this layout</b> (${max} max) · move it into the first ${max}`;
+      root.querySelector('#stLeft').disabled = st.cur === 0;
+      root.querySelector('#stRight').disabled = st.cur === st.photos.length - 1;
+    }
   }
   function syncSliders() {
     const g = st.geo[st.photos[st.cur].name] || zeroGeo();
@@ -422,13 +453,10 @@
   function open(photos, start = 0) {
     if (!photos?.length) return;
     if (!root) build();
-    st.photos = photos.slice(0, 12); st.cur = Math.min(start, st.photos.length - 1);
+    const list = photos.slice(0, 12), first = list.splice(Math.min(start, list.length - 1), 1)[0];
+    st.photos = [first, ...list]; st.cur = 0;
     if (st.photos.length > 1 && st.layout === 'polaroid') st.layout = st.photos.length >= 3 ? 'strip' : 'story';
-    const row = root.querySelector('#stPhotos'); row.innerHTML = '';
-    if (st.photos.length > 1) st.photos.forEach((p, i) => {
-      const b = el(`<button class="st-ph" style="background-image:url('${esc(p.thumb)}')" aria-label="Photo ${i + 1}"><b></b></button>`);
-      b.onclick = () => { st.cur = i; sync(); filterPreviews(); draw(); }; row.appendChild(b);
-    });
+    renderRow();
     root.classList.add('open'); document.body.style.overflow = 'hidden';
     history.pushState({ studio: 1 }, '');
     sync(); filterPreviews(); draw();
