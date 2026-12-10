@@ -130,12 +130,14 @@
     const py = Math.max(-1, Math.min(1, g.py / 100 + bias));
     ctx.save(); ctx.translate(x + w / 2 - (g.px / 100) * ex, y + h / 2 - py * ey); ctx.rotate(rad);
     ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, -dw / 2, -dh / 2, dw, dh); ctx.restore();
+    return { ex, ey };
   }
   async function photo(ctx, p, x, y, w, h, o) {
     const src = await processed(p, o);
     const a = o.adj || {};
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-    place(ctx, src, x, y, w, h, (o.geo && o.geo[p.name]) || zeroGeo());
+    const slack = place(ctx, src, x, y, w, h, (o.geo && o.geo[p.name]) || zeroGeo());
+    if (o.hits && !o.inCard) o.hits.push({ kind: 'photo', id: 'photo:' + p.name, name: p.name, x, y, w, h, ex: slack.ex, ey: slack.ey });
     if (a.grain > 0) { ctx.globalAlpha = 0.38 * a.grain / 100; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = ctx.createPattern(noiseTile(), 'repeat'); ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     if (a.vig > 0) {
       const g = ctx.createRadialGradient(x + w / 2, y + h / 2, Math.min(w, h) * 0.28, x + w / 2, y + h / 2, Math.hypot(w, h) / 2);
@@ -184,14 +186,17 @@
     if (n === 3) return [H(0, 0, 1, 0.6), H(0, 0.6, 0.5, 0.4), H(0.5, 0.6, 0.5, 0.4)];
     return [H(0, 0, 0.5, 0.5), H(0.5, 0, 0.5, 0.5), H(0, 0.5, 0.5, 0.5), H(0.5, 0.5, 0.5, 0.5)];
   }
-  async function polaroidCard(ctx, p, cx, cy, width, rot, o) {
+  async function polaroidCard(ctx, p, cx, cy, width, rot, o, id) {
+    const f = id && o.free && o.free[id];
+    if (f) { cx += f.dx || 0; cy += f.dy || 0; width *= f.ds || 1; rot += f.dr || 0; }
     // wide instant-film card: 3:2 photo window (all booth photos are landscape)
     const b = width * 0.045, pw = width - 2 * b, ph = pw * 2 / 3, hgt = b + ph + width * 0.15;
+    if (o.hits && id) o.hits.push({ kind: 'card', id, name: p.name, cx, cy, w: width, h: hgt, rot });
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot * Math.PI / 180);
     ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = width * 0.06; ctx.shadowOffsetY = width * 0.025;
     ctx.fillStyle = FRAMES[o.frame]; ctx.fillRect(-width / 2, -hgt / 2, width, hgt); ctx.shadowColor = 'transparent';
     paper(ctx, -width / 2, -hgt / 2, width, hgt, FRAMES[o.frame]);
-    await photo(ctx, p, -width / 2 + b, -hgt / 2 + b, pw, ph, o);
+    await photo(ctx, p, -width / 2 + b, -hgt / 2 + b, pw, ph, { ...o, inCard: true });
     ctx.restore();
   }
 
@@ -232,11 +237,20 @@
       for (const [a, b, cc, d, e, f] of [[40, 114, 40, 40, 114, 40], [966, 40, 1040, 40, 1040, 114], [40, 1806, 40, 1880, 114, 1880], [966, 1880, 1040, 1880, 1040, 1806]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(cc, d); x.lineTo(e, f); x.stroke(); }
       const L = await logo(INK); x.drawImage(L, 84, 150, 64, 64 * L.height / L.width);
       x.fillStyle = INK2; x.font = '700 24px "Plus Jakarta Sans", sans-serif'; spaced(x, 'THE PHOTOGRAPHY CLUB · VIT', 168, 196, 4);
-      x.fillStyle = RED; fitFont(x, 'PHOTOSUMMIT’26', '$px Anton, Impact, sans-serif', 136, 912); x.fillText('PHOTOSUMMIT’26', 84, 380);
+      const fr = o.free || {}, off = (k) => fr[k] || { dx: 0, dy: 0 };
+      { const t = off('title'), fs = fitFont(x, 'PHOTOSUMMIT’26', '$px Anton, Impact, sans-serif', 136, 912), tx = 84 + t.dx, ty = 380 + t.dy;
+        x.fillStyle = RED; x.fillText('PHOTOSUMMIT’26', tx, ty);
+        o.hits?.push({ kind: 'text', id: 'title', x: tx, y: ty - fs * 0.92, w: x.measureText('PHOTOSUMMIT’26').width, h: fs }); }
       const spots = n === 1 ? [[540, 1040, 900, -3]] : n === 2 ? [[515, 830, 820, -5], [565, 1290, 820, 4]] : [[505, 735, 680, -6], [580, 1065, 680, 5], [515, 1395, 680, -2]];
-      for (let i = 0; i < n; i++) await polaroidCard(x, ps[i], ...spots[i], o);
+      const order = [...Array(n).keys()].sort((a, b) => ((fr['card' + a] || {}).z || 0) - ((fr['card' + b] || {}).z || 0));
+      for (const i of order) await polaroidCard(x, ps[i], ...spots[i], o, 'card' + i);
       x.textAlign = 'center';
-      if (o.caption) { x.fillStyle = INK; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 14; fitFont(x, o.caption, '$px Caveat, cursive', 92, 900); x.fillText(o.caption, W / 2, 1725); x.shadowBlur = 0; }
+      if (o.caption) {
+        const t = off('caption'), cx = W / 2 + t.dx, cy = 1725 + t.dy;
+        x.fillStyle = INK; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 14;
+        const fs = fitFont(x, o.caption, '$px Caveat, cursive', 92, 900); x.fillText(o.caption, cx, cy); x.shadowBlur = 0;
+        const tw = x.measureText(o.caption).width; o.hits?.push({ kind: 'text', id: 'caption', x: cx - tw / 2, y: cy - fs * 0.8, w: tw, h: fs });
+      }
       x.fillStyle = INK2; x.font = '700 26px "Plus Jakarta Sans", sans-serif'; spaced(x, `@PHOTOGRAPHYCLUBVIT  ·  ${fmtDate(ps[0].time)}`, W / 2, 1790, 4);
       x.textAlign = 'left'; return c;
     },
@@ -279,7 +293,7 @@
   // ---------- UI ----------
   const st = {
     photos: [], cur: 0, layout: 'polaroid', filter: 'none', amount: 1, caption: '', frame: 'white',
-    date: false, tab: 'layout', adj: zeroAdj(), geo: {},
+    date: false, tab: 'layout', adj: zeroAdj(), geo: {}, free: {},
   };
   let root, stage, busy, rendering = 0, last = null, lastQ = 'full', fullTimer;
   const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
@@ -289,7 +303,7 @@
   function build() {
     root = el(`<div class="st" role="dialog" aria-modal="true" aria-label="Studio">
       <div class="st-bar"><div><div class="t">STUDIO</div><div class="s" id="stSub"></div></div><span class="grow"></span><button class="st-x" id="stClose" aria-label="Close">✕</button></div>
-      <div class="st-stage" id="stStage"><span class="st-busy" id="stBusy">Rendering</span></div>
+      <div class="st-stage" id="stStage"><span class="st-busy" id="stBusy">Rendering</span><div class="st-selbox" id="stSel" hidden></div><div class="st-hint" id="stHint"></div></div>
       <div class="st-panel">
         <div class="st-order" id="stOrder" hidden>
           <button class="st-mv" id="stLeft" aria-label="Move selected photo earlier">◀</button>
@@ -306,7 +320,7 @@
         <div class="st-pane" data-pane="edit">
           <div class="st-row"><label for="stCap">Caption</label><input type="text" id="stCap" maxlength="40" placeholder="Write something…" autocomplete="off"></div>
           <div class="st-row"><span class="st-lbl">Frame</span><span id="stFrames" style="display:flex;gap:10px"></span></div>
-          <div class="st-row"><span class="st-lbl">Extras</span><button class="st-tg" id="stDate">Date stamp</button></div>
+          <div class="st-row"><span class="st-lbl">Extras</span><button class="st-tg" id="stDate">Date stamp</button><button class="st-tg" id="stResetPos">Reset positions</button></div>
         </div>
         <div class="st-pane st-adj" data-pane="adjust">
           <div class="st-h"><span>Light &amp; colour</span><button class="st-reset" id="stAdjReset">Reset</button></div>
@@ -352,6 +366,8 @@
     root.querySelector('#stGeoReset').onclick = () => { delete st.geo[st.photos[st.cur].name]; syncSliders(); draw('full'); };
     const cap = root.querySelector('#stCap'); cap.oninput = () => { st.caption = cap.value.trim(); draw(); };
     root.querySelector('#stDate').onclick = () => { st.date = !st.date; sync(); draw(); };
+    root.querySelector('#stResetPos').onclick = () => { st.free[st.layout] = {}; st.geo = {}; selId = null; syncSliders(); draw('full'); };
+    bindGestures();
     root.querySelector('#stLeft').onclick = () => move(-1);
     root.querySelector('#stRight').onclick = () => move(1);
     root.querySelector('#stSave').onclick = save;
@@ -389,6 +405,9 @@
     syncSliders();
     const u = used(), names = new Set(u.map((p) => p.name));
     root.querySelector('#stSub').textContent = `${layout().name} · ${u.length} photo${u.length > 1 ? 's' : ''}`;
+    root.querySelector('#stHint').textContent = st.layout === 'story'
+      ? 'Drag to move · pinch to resize · twist to rotate'
+      : 'Drag a photo to reframe · pinch to zoom';
     root.querySelectorAll('.st-ph').forEach((b, i) => {
       b.classList.toggle('cur', i === st.cur); b.classList.toggle('used', names.has(st.photos[i].name));
       b.querySelector('b').textContent = i < u.length ? i + 1 : '–';
@@ -411,6 +430,117 @@
     });
   }
   let fpToken = 0;
+  // ---------- direct manipulation on the preview ----------
+  let hits = [], selId = null, zTop = 10;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function vmap() {                       // canvas → screen mapping (canvas is object-fit: contain)
+    const r = last.getBoundingClientRect(), s = Math.min(r.width / last.width, r.height / last.height);
+    return { s, ox: r.left + (r.width - last.width * s) / 2, oy: r.top + (r.height - last.height * s) / 2 };
+  }
+  function toCanvas(e) { const v = vmap(); return { x: (e.clientX - v.ox) / v.s, y: (e.clientY - v.oy) / v.s }; }
+  function hitAt(pt) {
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const h = hits[i];
+      if (h.kind === 'card') {
+        const a = -h.rot * Math.PI / 180, dx = pt.x - h.cx, dy = pt.y - h.cy;
+        const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+        if (Math.abs(lx) <= h.w / 2 && Math.abs(ly) <= h.h / 2) return h;
+      } else if (pt.x >= h.x - 12 && pt.x <= h.x + h.w + 12 && pt.y >= h.y - 12 && pt.y <= h.y + h.h + 12) return h;
+    }
+    return null;
+  }
+  function showSel() {
+    const box = root.querySelector('#stSel'), h = selId && hits.find((x) => x.id === selId);
+    if (!h || !last) { box.hidden = true; return; }
+    const v = vmap(), sr = stage.getBoundingClientRect();
+    const w = h.w * v.s, ht = h.h * v.s;
+    const cx = (h.kind === 'card' ? h.cx : h.x + h.w / 2) * v.s + v.ox - sr.left, cy = (h.kind === 'card' ? h.cy : h.y + h.h / 2) * v.s + v.oy - sr.top;
+    Object.assign(box.style, { width: w + 'px', height: ht + 'px', left: cx - w / 2 + 'px', top: cy - ht / 2 + 'px', transform: `rotate(${h.rot || 0}deg)` });
+    box.hidden = false;
+  }
+  function select(h) {
+    selId = h ? h.id : null;
+    if (h && h.name) {
+      const i = st.photos.findIndex((p) => p.name === h.name);
+      if (i >= 0 && i !== st.cur) { st.cur = i; sync(); filterPreviews(); }
+    }
+    showSel();
+  }
+  const ptrs = new Map(); let gest = null;
+  function snapshot() {                   // (re)anchor the gesture on the current values
+    if (!gest) return;
+    const h = gest.h, pts = [...ptrs.values()];
+    if (h.kind === 'photo') gest.base = { ...(st.geo[h.name] ||= zeroGeo()) };
+    else gest.base = { dx: 0, dy: 0, ds: 1, dr: 0, ...(st.free[st.layout][h.id] ||= {}) };
+    gest.p0 = pts[0];
+    if (pts.length > 1) {
+      gest.d0 = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+      gest.a0 = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+      gest.m0 = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+    }
+  }
+  function applyGesture() {
+    const h = gest.h, b = gest.base, pts = [...ptrs.values()];
+    let dx, dy, scale = 1, turn = 0;
+    if (pts.length > 1) {
+      const m = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      dx = m.x - gest.m0.x; dy = m.y - gest.m0.y;
+      scale = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) / gest.d0;
+      turn = (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) - gest.a0) * 180 / Math.PI;
+    } else { dx = pts[0].x - gest.p0.x; dy = pts[0].y - gest.p0.y; }
+    if (h.kind === 'photo') {
+      const g = st.geo[h.name];
+      g.zoom = clamp(Math.round(b.zoom + (scale - 1) * 120), 0, 100);
+      if (pts.length === 1 && h.ex <= 1 && h.ey <= 1 && Math.hypot(dx, dy) > 20) {   // nothing to move yet
+        const hint = root.querySelector('#stHint'); hint.textContent = 'Pinch to zoom in first, then drag'; hint.classList.add('warn');
+        clearTimeout(hint._t); hint._t = setTimeout(() => { hint.classList.remove('warn'); sync(); }, 1800);
+      }
+      if (h.ex > 1) g.px = clamp(Math.round(b.px - dx / h.ex * 100), -100, 100);
+      if (h.ey > 1) g.py = clamp(Math.round(b.py - dy / h.ey * 100), -100, 100);
+      syncSliders();
+    } else {
+      const f = st.free[st.layout][h.id];
+      f.dx = b.dx + dx; f.dy = b.dy + dy;
+      if (h.kind === 'card') { f.ds = clamp(b.ds * scale, 0.4, 2.2); f.dr = b.dr + turn; }
+    }
+    draw('fast');
+  }
+  function bindGestures() {
+    stage.addEventListener('pointerdown', (e) => {
+      if (!last || e.target.closest('.st-busy')) return;
+      stage.setPointerCapture(e.pointerId);
+      ptrs.set(e.pointerId, toCanvas(e));
+      if (ptrs.size === 1) {
+        const h = hitAt(ptrs.get(e.pointerId));
+        select(h);
+        if (!h) { gest = null; return; }
+        if (h.kind === 'card') (st.free[st.layout][h.id] ||= {}).z = ++zTop;     // bring to front
+        gest = { h }; snapshot();
+      } else snapshot();
+      e.preventDefault();
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.set(e.pointerId, toCanvas(e));
+      if (gest) applyGesture();
+    });
+    const end = (e) => {
+      if (!ptrs.delete(e.pointerId)) return;
+      if (gest && ptrs.size) snapshot();
+      if (!ptrs.size && gest) { gest = null; draw('full'); }
+    };
+    stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+    stage.addEventListener('wheel', (e) => {        // desktop: wheel = zoom photo / resize card
+      if (!last) return;
+      const h = hitAt(toCanvas(e)); if (!h || h.kind === 'text') return;
+      e.preventDefault(); select(h);
+      const k = e.deltaY < 0 ? 1 : -1;
+      if (h.kind === 'photo') { const g = (st.geo[h.name] ||= zeroGeo()); g.zoom = clamp(g.zoom + k * 6, 0, 100); syncSliders(); }
+      else { const f = (st.free[st.layout][h.id] ||= {}); f.ds = clamp((f.ds || 1) * (k > 0 ? 1.05 : 0.95), 0.4, 2.2); }
+      draw('fast');
+    }, { passive: false });
+    addEventListener('resize', showSel);
+  }
   async function filterPreviews() {
     const token = ++fpToken, p = st.photos[st.cur]; let im;
     root.querySelectorAll('#stFilters .st-chip .i').forEach((i) => { i.style.backgroundImage = ''; });
@@ -435,9 +565,10 @@
     const token = ++rendering; busy.classList.add('on');
     try {
       await Promise.all(['104px Caveat', '40px Anton', '700 20px "Plus Jakarta Sans"'].map((f) => document.fonts?.load(f)));
-      const c = await T[st.layout](used(), { ...st, maxEdge: q === 'fast' ? 900 : 1700 });
+      const o = { ...st, maxEdge: q === 'fast' ? 900 : 1700, hits: [], free: (st.free[st.layout] ||= {}) };
+      const c = await T[st.layout](used(), o);
       if (token !== rendering) return null;
-      stage.querySelector('canvas')?.remove(); stage.prepend(c); last = c; lastQ = q;
+      stage.querySelector('canvas')?.remove(); stage.prepend(c); last = c; lastQ = q; hits = o.hits; showSel();
       return c;
     } catch (e) { console.error(e); return null; }
     finally { if (token === rendering) busy.classList.remove('on'); }
@@ -461,6 +592,7 @@
     if (!root) build();
     const list = photos.slice(0, 12), first = list.splice(Math.min(start, list.length - 1), 1)[0];
     st.photos = [first, ...list]; st.cur = 0;
+    st.free = {}; selId = null;                                      // fresh positions per session
     rendering++; clearTimeout(fullTimer); queued = null;            // cancel renders of the previous session
     stage.querySelector('canvas')?.remove(); last = null; lastQ = 'full';
     if (st.photos.length > 1 && st.layout === 'polaroid') st.layout = st.photos.length >= 3 ? 'strip' : 'story';
