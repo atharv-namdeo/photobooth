@@ -71,6 +71,7 @@
     background: linear-gradient(transparent, rgba(0,0,0,.75)); font-size: 10px; font-weight: 700; letter-spacing: .18em; color: var(--ink); }
   .tile .no b, .shotno b { color: var(--red-hot); font-weight: 800; }
   .shotno { color: var(--ink); }
+  .shotno .ttl { color: var(--red-hot, #ff4a55); }
   .tile.fresh { animation: drop .6s cubic-bezier(.2,1.3,.4,1); }
   .tile.fresh::after { content: 'NEW'; position: absolute; top: 8px; right: 8px; background: var(--red); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .2em; padding: 4px 7px; }
   @keyframes drop { from { transform: translateY(-14px) scale(.94); opacity: 0; } }
@@ -160,6 +161,7 @@
       <div><div class="label">How to</div><div class="value">Find your shot. <em>Tap it, save it.</em></div></div>
       <div><div class="label">Shots</div><div class="value" id="count">—</div></div>
       <div><div class="label"><span class="live" id="live"><i></i> Live</span></div><div class="value"><em>Updates as you pose</em></div></div>
+      <div id="ttlNote" hidden><div class="label">Heads up</div><div class="value">Photos stay here <em>for 1 hour</em>. Save yours!</div></div>
     </div>
   </header>
 
@@ -254,7 +256,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 
 function rebuildView() {
   view = sort === 'new' ? photos.slice() : photos.slice().reverse();
-  rank = new Map(photos.map((p, i) => [p.name, photos.length - i]));
+  rank = new Map(photos.map((p, i) => [p.name, p.no || photos.length - i]));
 }
 
 // ---------- tiles & sections ----------
@@ -427,13 +429,14 @@ let lbIdx = -1, lbName = null;
 // must not change which photo Create / Save / arrows act on
 function lbPhoto() { return view.find((x) => x.name === lbName) || null; }
 function step(d) { const i = view.findIndex((x) => x.name === lbName); if (i >= 0) showLb(i + d); }
-const shotNo = (n, t) => `<span class="shotno">No. <b>TPC</b>${pad(n)} · ${fmt(t)}</span>`;
+const left = (p) => { if (!p?.expires) return ''; const m = Math.ceil((p.expires - Date.now()) / 60e3); return m > 0 ? ` · <span class="ttl">gone in ${m} min</span>` : ''; };
+const shotNo = (n, t, p) => `<span class="shotno">No. <b>TPC</b>${pad(n)} · ${fmt(t)}${left(p)}</span>`;
 function syncLbArrows() {
   if (!$('lb').classList.contains('open')) return;
   const i = view.findIndex((x) => x.name === lbName); lbIdx = i;
   $('prev').style.visibility = i > 0 ? 'visible' : 'hidden';
   $('next').style.visibility = i >= 0 && i < view.length - 1 ? 'visible' : 'hidden';
-  if (i >= 0) $('lbNo').innerHTML = shotNo(rank.get(lbName), view[i].time);
+  if (i >= 0) $('lbNo').innerHTML = shotNo(rank.get(lbName), view[i].time, view[i]);
 }
 function showLb(i) {
   const p = view[i]; if (!p) return;
@@ -442,7 +445,7 @@ function showLb(i) {
   img.src = p.thumb;
   const hi = new Image(); hi.onload = () => { if (lbName === p.name) img.src = p.web; }; hi.src = p.web;
   $('save').href = p.download; $('orig').href = p.original; $('origSize').textContent = mb(p.size);
-  $('lbNo').innerHTML = shotNo(rank.get(p.name), p.time);
+  $('lbNo').innerHTML = shotNo(rank.get(p.name), p.time, p);
   $('prev').style.visibility = i > 0 ? 'visible' : 'hidden';
   $('next').style.visibility = i < view.length - 1 ? 'visible' : 'hidden';
 }
@@ -473,6 +476,7 @@ async function poll() {
     if (!r.ok) throw new Error(r.status);
     const list = await r.json();
     $('live').classList.add('on');
+    $('ttlNote').hidden = !list.some((p) => p.expires);
     apply(list, first); first = false;
   } catch { $('live').classList.remove('on'); if (first) { first = false; render(); } }
 }

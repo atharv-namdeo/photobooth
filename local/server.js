@@ -44,6 +44,9 @@ const SIZES = { thumb: { edge: 520, q: 72 }, web: { edge: 2560, q: 86 }, clean: 
 // 'clean' copies stay unframed for the gallery Studio. Dashboard shots taken with "Poster frame"
 // off are saved as *_nf.jpg and skipped. FRAME=off (or legacy FRAME_TETHER=off) disables framing.
 const FRAME_TETHER = (process.env.FRAME || process.env.FRAME_TETHER) !== 'off';
+// Public site shows each photo for this long after it was taken (files stay on the laptop). 0 = forever.
+const PUBLIC_TTL_MS = Math.max(0, Number(process.env.PUBLIC_TTL_MIN ?? 60)) * 60e3;
+const isLive = (p) => !PUBLIC_TTL_MS || Date.now() - p.time < PUBLIC_TTL_MS;
 const STAMP = {
   title: path.join(__dirname, 'stamp', 'title.png'),        // rendered at u = 100px
   subtitle: path.join(__dirname, 'stamp', 'subtitle.png'),
@@ -179,15 +182,20 @@ async function scan(announce) {
 }
 
 const enc = encodeURIComponent;
-const toJSON = (p) => ({
-  name: p.name, time: p.time, size: p.size, webSize: p.webSize,
+const toJSON = (p, no) => ({
+  name: p.name, time: p.time, size: p.size, webSize: p.webSize, no,
+  expires: PUBLIC_TTL_MS ? p.time + PUBLIC_TTL_MS : undefined,
   thumb: `/media/thumb/${enc(p.name)}`,
   web: `/media/web/${enc(p.name)}`,
   clean: `/media/clean/${enc(p.name)}`,
   download: `/media/web/${enc(p.name)}?dl=1`,
   original: `/media/full/${enc(p.name)}?dl=1`,
 });
-const listJSON = () => [...photos.values()].sort((a, b) => b.time - a.time).map(toJSON);
+// newest first; "no" is the stable shot number over ALL photos (oldest = 1), so it doesn't shift as photos expire
+const listJSON = (pub) => {
+  const all = [...photos.values()].sort((a, b) => b.time - a.time);
+  return all.map((p, i) => [p, all.length - i]).filter(([p]) => !pub || isLive(p)).map(([p, no]) => toJSON(p, no));
+};
 
 // ---------- live events for the dashboard (SSE; local only) ----------
 const clients = new Set();
@@ -305,12 +313,12 @@ async function readForm(req) {
   for await (const c of req) { n += c.length; if (n > 2e6) throw new Error('too large'); chunks.push(c); }
   return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }
-async function sendZip(req, res) {
+async function sendZip(req, res, pub) {
   const form = await readForm(req);
   const kind = form.get('quality') === 'original' ? 'full' : 'web';
   const raw = form.get('names') || '';
   const names = raw === '*' ? [...photos.keys()] : [...new Set(raw.split(/\r?\n/).map((x) => x.trim()).filter(Boolean))];
-  const list = names.filter((n) => safeName(encodeURIComponent(n)) && photos.has(n))
+  const list = names.filter((n) => safeName(encodeURIComponent(n)) && photos.has(n) && (!pub || isLive(photos.get(n))))
     .sort((a, b) => photos.get(a).time - photos.get(b).time);
   if (!list.length) return send(res, 400, { error: 'nothing selected' });
   const d = new Date(), z = (x) => String(x).padStart(2, '0');
@@ -343,20 +351,22 @@ function serveStatic(req, res, p) {
 }
 
 // routes available on BOTH servers (read-only)
-async function publicRoutes(req, res, url) {
+async function publicRoutes(req, res, url, pub = false) {
   const p = url.pathname;
   if (p === '/api/ping') return send(res, 200, { ok: true }), true;
   if (p === '/gallery' || p === '/gallery/') return sendFile(req, res, path.join(PUBLIC_DIR, 'gallery.html'), { 'Cache-Control': 'no-store' }), true;
   if (p === '/api/photos') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
-    return res.end(JSON.stringify(listJSON())), true;
+    return res.end(JSON.stringify(listJSON(pub))), true;
   }
   const media = p.match(/^\/media\/(thumb|web|clean|full)\/([^/]+)$/);
   if (media) {
     const [, kind, raw] = media; const name = safeName(raw);
     if (!name || !photos.has(name)) return send(res, 404, { error: 'not found' }), true;
+    if (pub && !isLive(photos.get(name))) return send(res, 410, { error: 'expired' }), true;
     const file = kind === 'full' ? path.join(PHOTO_DIR, name) : await makeVariant(name, kind);
-    const headers = { 'Cache-Control': 'public, max-age=31536000, immutable' };
+    // public: short cache so the tunnel/CDN doesn't keep serving a photo after it expires
+    const headers = { 'Cache-Control': pub ? 'private, max-age=300' : 'public, max-age=31536000, immutable' };
     if (url.searchParams.has('dl')) {
       headers['Content-Disposition'] = `attachment; filename="${dlName(name, kind)}"`;
     }
@@ -370,10 +380,10 @@ async function publicRoutes(req, res, url) {
 const publicServer = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (url.pathname === '/api/zip' && req.method === 'POST') return await sendZip(req, res);
+    if (url.pathname === '/api/zip' && req.method === 'POST') return await sendZip(req, res, true);
     if (!['GET', 'HEAD'].includes(req.method)) return send(res, 405, { error: 'read-only' });
     if (url.pathname === '/') { res.writeHead(302, { Location: '/gallery' }); return res.end(); }
-    if (!(await publicRoutes(req, res, url))) send(res, 404, { error: 'not found' });
+    if (!(await publicRoutes(req, res, url, true))) send(res, 404, { error: 'not found' });
   } catch (e) { console.error('[pub]', url.pathname, e.message); if (!res.headersSent) send(res, 500, { error: 'server error' }); }
 });
 
