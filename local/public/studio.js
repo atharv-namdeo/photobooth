@@ -15,6 +15,14 @@
     { id: 'split', name: 'Split', max: 4, icon: '<rect x="8" y="3" width="24" height="34" fill="currentColor" opacity=".2"/><rect x="10" y="5" width="8" height="9" fill="currentColor" opacity=".6"/><rect x="10" y="16" width="8" height="9" fill="currentColor" opacity=".6"/><rect x="10" y="27" width="8" height="8" fill="currentColor" opacity=".6"/><rect x="20" y="12" width="10" height="23" fill="currentColor" opacity=".8"/>' },
     { id: 'film', name: 'Film', max: 3, icon: '<rect x="12" y="2" width="16" height="36" fill="currentColor" opacity=".8" transform="rotate(-4 20 20)"/><g fill="#0a0a0a" transform="rotate(-4 20 20)"><rect x="15" y="6" width="10" height="7"/><rect x="15" y="16" width="10" height="7"/><rect x="15" y="26" width="10" height="7"/></g>' },
     { id: 'magazine', name: 'Magazine', max: 1, icon: '<rect x="8" y="4" width="24" height="32" fill="currentColor" opacity=".45"/><rect x="11" y="7" width="18" height="5" fill="currentColor"/><path d="M11 26h9M11 29h6" stroke="#d3212c" stroke-width="2"/><rect x="24" y="28" width="6" height="5" fill="currentColor"/>' },
+    { id: 'scrapbook', name: 'Scrapbook', max: 3, icon: '<rect x="6" y="3" width="28" height="34" fill="currentColor" opacity=".2"/><path d="M9 8l13-2 1 13-13 2z" fill="currentColor" opacity=".7"/><path d="M17 21l13-1 0 12-13 1z" fill="currentColor" opacity=".7"/><path d="M28 9c-2-3-6 0-3 3l3 2 3-2c3-3-1-6-3-3z" fill="#d3212c"/>' },
+    { id: 'duo', name: 'Duo strip', max: 4, icon: '<rect x="7" y="3" width="11" height="34" fill="none" stroke="currentColor" stroke-width="2"/><rect x="22" y="3" width="11" height="34" fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor" opacity=".5"><rect x="9" y="6" width="7" height="6"/><rect x="9" y="14" width="7" height="6"/><rect x="9" y="22" width="7" height="6"/><rect x="24" y="6" width="7" height="6"/><rect x="24" y="14" width="7" height="6"/><rect x="24" y="22" width="7" height="6"/></g>' },
+    { id: 'dump', name: 'Photo dump', max: 9, icon: '<g fill="currentColor" opacity=".6"><rect x="5" y="7" width="9" height="8"/><rect x="16" y="7" width="9" height="8"/><rect x="27" y="7" width="8" height="8"/><rect x="5" y="17" width="9" height="8"/><rect x="16" y="17" width="9" height="8"/><rect x="27" y="17" width="8" height="8"/><rect x="5" y="27" width="9" height="8"/><rect x="16" y="27" width="9" height="8"/><rect x="27" y="27" width="8" height="8"/></g>' },
+    { id: 'digicam', name: 'Digicam', max: 1, icon: '<rect x="4" y="9" width="32" height="24" rx="2" fill="currentColor" opacity=".5"/><circle cx="12" cy="15" r="6" fill="#fff" opacity=".5"/><text x="34" y="30" font-size="7" text-anchor="end" fill="#ff9a3c" font-family="monospace">26</text>' },
+    { id: 'contact', name: 'Contact sheet', max: 12, icon: '<rect x="5" y="5" width="30" height="30" fill="currentColor" opacity=".15"/><g fill="currentColor" opacity=".7"><rect x="7" y="8" width="26" height="6"/><rect x="7" y="17" width="26" height="6"/><rect x="7" y="26" width="26" height="6"/></g><ellipse cx="11" cy="11" rx="5" ry="4.5" fill="none" stroke="#d3212c" stroke-width="1.6"/>' },
+    { id: 'postcard', name: 'Postcard', max: 1, icon: '<rect x="3" y="9" width="34" height="23" fill="currentColor" opacity=".3"/><text x="20" y="25" font-size="10" text-anchor="middle" font-weight="900" fill="currentColor" font-family="Impact, sans-serif">HELLO</text><rect x="29" y="11" width="6" height="7" fill="#d3212c"/>' },
+    { id: 'ticket', name: 'Ticket', max: 1, icon: '<path d="M3 12h34v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z" fill="currentColor" opacity=".55"/><path d="M28 12v14" stroke="#0a0a0a" stroke-dasharray="2 2"/><rect x="6" y="15" width="10" height="8" fill="#d3212c"/>' },
+    { id: 'news', name: 'Newspaper', max: 1, icon: '<rect x="6" y="4" width="28" height="32" fill="currentColor" opacity=".3"/><rect x="9" y="7" width="22" height="4" fill="currentColor"/><rect x="9" y="14" width="22" height="10" fill="currentColor" opacity=".7"/><path d="M9 27h10M9 30h10M22 27h9M22 30h9" stroke="currentColor"/>' },
     { id: 'classic', name: 'Classic', max: 1, icon: '<rect x="5" y="9" width="30" height="22" fill="currentColor" opacity=".5"/><path d="M5 14V9h5M35 14V9h-5M5 26v5h5M35 26v5h-5" fill="none" stroke="#d3212c" stroke-width="2.5"/>' },
   ];
   const FILTERS = [['none', 'Original'], ['vivid', 'Vivid'], ['warm', 'Golden'], ['cool', 'Cool'], ['film', 'Film'], ['vintage', 'Vintage'], ['fade', 'Fade'], ['mono', 'Mono'], ['noir', 'Noir'], ['crimson', 'Crimson']];
@@ -223,14 +231,14 @@
     }
     ctx.restore();
   }
-  function tape(ctx, cx, cy, w, h, rot) {
+  function tape(ctx, cx, cy, w, h, rot, col = 'rgba(232,230,220,.62)') {
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot * Math.PI / 180);
     ctx.beginPath(); const z = h / 6;
     ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(w / 2, -h / 2);
     for (let i = 1; i <= 6; i++) ctx.lineTo(w / 2 + (i % 2 ? z * 0.6 : 0), -h / 2 + i * z);
     ctx.lineTo(-w / 2, h / 2);
     for (let i = 5; i >= 0; i--) ctx.lineTo(-w / 2 - (i % 2 ? z * 0.6 : 0), -h / 2 + i * z);
-    ctx.closePath(); ctx.fillStyle = 'rgba(232,230,220,.62)'; ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 6; ctx.fill(); ctx.shadowBlur = 0;
+    ctx.closePath(); ctx.fillStyle = col; ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 6; ctx.fill(); ctx.shadowBlur = 0;
     ctx.globalAlpha = 0.12; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = ctx.createPattern(noiseTile(), 'repeat'); ctx.fill();
     ctx.restore();
   }
@@ -258,6 +266,47 @@
     let r = seed % 997 + 7, px = x + 10; ctx.fillStyle = '#111';
     while (px < x + w - 12) { r = (r * 73 + 41) % 1009; const bw = 2 + (r % 4); if (r % 3) ctx.fillRect(px, y + 8, bw, h - 34); px += bw + 2 + (r % 3); }
     ctx.font = '700 15px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.fillText('PS26 · ' + String(seed).slice(-6), x + w / 2, y + h - 9); ctx.textAlign = 'left';
+  }
+
+  const rng = (seed) => () => (seed = (seed * 16807 + 11) % 2147483647) / 2147483647;
+  // torn-paper print (photo on a ragged white scrap); movable/resizable like the Story cards
+  async function tornCard(ctx, p, cx, cy, width, rot, o, id, seed, tp) {
+    const f = id && o.free && o.free[id];
+    if (f) { cx += f.dx || 0; cy += f.dy || 0; width *= f.ds || 1; rot += f.dr || 0; }
+    const pw = width * 0.9, ph = pw * 2 / 3, hgt = ph + width * 0.1;
+    if (o.hits && id) o.hits.push({ kind: 'card', id, name: p.name, cx, cy, w: width, h: hgt, rot });
+    const r = rng(seed), j = width * 0.012, step = width * 0.025, pts = [];
+    const edge = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), k = Math.max(2, Math.round(L / step)); for (let i = 0; i < k; i++) { const t = i / k; pts.push([x0 + (x1 - x0) * t + (r() - 0.5) * 2 * j, y0 + (y1 - y0) * t + (r() - 0.5) * 2 * j]); } };
+    const w2 = width / 2, h2 = hgt / 2; edge(-w2, -h2, w2, -h2); edge(w2, -h2, w2, h2); edge(w2, h2, -w2, h2); edge(-w2, h2, -w2, -h2);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot * Math.PI / 180);
+    ctx.beginPath(); pts.forEach(([a, b], i) => i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)); ctx.closePath();
+    ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = width * 0.03; ctx.shadowOffsetY = width * 0.012; ctx.fillStyle = '#fbfaf6'; ctx.fill(); ctx.shadowColor = 'transparent';
+    await photo(ctx, p, -pw / 2, -hgt / 2 + width * 0.05, pw, ph, { ...o, inCard: true });
+    if (tp) tape(ctx, tp[0] * width, -h2, width * 0.34, width * 0.09, tp[1], tp[2]);
+    ctx.restore();
+  }
+  function heart(ctx, x, y, s, col, rot = 0) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot * Math.PI / 180); ctx.scale(s / 100, s / 100);
+    ctx.beginPath(); ctx.moveTo(0, 30); ctx.bezierCurveTo(-60, -10, -40, -70, 0, -38); ctx.bezierCurveTo(40, -70, 60, -10, 0, 30); ctx.closePath();
+    ctx.fillStyle = col; ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 8; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = '#fff'; ctx.shadowBlur = 0; ctx.stroke(); ctx.restore();
+  }
+  function burst(ctx, x, y, r, text, rot = 0) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot * Math.PI / 180); ctx.beginPath();
+    for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, rr = i % 2 ? r * 0.72 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    ctx.closePath(); ctx.fillStyle = RED; ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 8; ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; fitFont(ctx, text, '$px Anton, Impact, sans-serif', r * 0.6, r * 1.3); ctx.fillText(text, 0, 2);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.restore();
+  }
+  function roundSticker(ctx, x, y, r, top, bottom, rot = 0) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot * Math.PI / 180);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = '#151414'; ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 10; ctx.fill(); ctx.shadowBlur = 0;
+    ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = RED; ctx.font = `${r * 0.5}px Anton, Impact, sans-serif`; ctx.fillText(top, 0, r * 0.12);
+    ctx.fillStyle = INK; ctx.font = `800 ${r * 0.16}px "Plus Jakarta Sans", sans-serif`; spaced(ctx, bottom, 0, r * 0.45, r * 0.03); ctx.textAlign = 'left'; ctx.restore();
+  }
+  function textBars(ctx, x, y, w, rows, seed, col) {
+    const r = rng(seed); ctx.fillStyle = col;
+    for (let i = 0; i < rows; i++) { const last = i === rows - 1 || r() < 0.08; ctx.fillRect(x, y + i * 24, last ? w * (0.35 + r() * 0.4) : w, 11); }
   }
 
   // ---------- templates ----------
@@ -420,6 +469,179 @@
       x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '42px Anton, Impact, sans-serif'; x.fillText('LIVE', 0, -4); x.font = '800 19px "Plus Jakarta Sans", sans-serif'; spaced(x, 'PHOTO BOOTH', 0, 30, 2); x.restore();
       x.textAlign = 'left'; return c;
     },
+    async scrapbook(ps, o) {
+      const W = 1080, H = 1920, c = canvas(W, H), x = c.getContext('2d'), n = Math.min(3, ps.length);
+      paper(x, 0, 0, W, H, '#f1ece1');
+      x.strokeStyle = 'rgba(90,140,190,.18)'; x.lineWidth = 2;
+      for (let gx = 54; gx < W; gx += 54) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke(); }
+      for (let gy = 54; gy < H; gy += 54) { x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); }
+      x.save(); x.translate(84, 250); x.rotate(-3 * Math.PI / 180); x.font = '104px Anton, Impact, sans-serif';
+      const tw0 = x.measureText('PHOTOSUMMIT’26').width; x.fillStyle = RED; x.fillRect(-18, -100, tw0 + 36, 132);
+      x.fillStyle = '#fff'; x.fillText('PHOTOSUMMIT’26', 0, 10); x.restore();
+      x.fillStyle = '#2b2522'; x.font = '72px Caveat, cursive'; x.textAlign = 'right'; x.save(); x.translate(1010, 360); x.rotate(4 * Math.PI / 180); x.fillText('summit diaries', 0, 0); x.restore(); x.textAlign = 'left';
+      const spots = n === 1 ? [[540, 960, 900, -3]] : n === 2 ? [[540, 760, 820, -4], [540, 1340, 820, 3]] : [[560, 640, 760, -4], [450, 1110, 720, 3], [610, 1560, 690, -2]];
+      const tapes = [[0.0, -3, 'rgba(211,33,44,.55)'], [-0.3, -24, 'rgba(110,200,180,.55)'], [0.28, 16, 'rgba(240,200,80,.6)']];
+      const fr = o.free || {}, order = [...Array(n).keys()].sort((a, b) => ((fr['card' + a] || {}).z || 0) - ((fr['card' + b] || {}).z || 0));
+      for (const i of order) await tornCard(x, ps[i], ...spots[i], o, 'card' + i, 17 + i * 31, tapes[i]);
+      heart(x, 930, 470, 90, RED, 12); heart(x, 140, 1320, 60, '#ff8fa3', -14);
+      burst(x, 150, 820, 92, 'WOW!', -12);
+      roundSticker(x, 920, 1800, 96, 'PS26', 'LIVE BOOTH', 10);
+      x.fillStyle = '#2b2522'; x.font = '54px Caveat, cursive'; x.fillText('✦', 960, 1180); x.fillText('✦', 90, 1700); x.fillText('✧', 1000, 900);
+      x.textAlign = 'center'; fitFont(x, o.caption || 'best day ever ✦', '$px Caveat, cursive', 96, 760); x.fillText(o.caption || 'best day ever ✦', 470, 1840); x.textAlign = 'left';
+      return c;
+    },
+    async duo(ps, o) {
+      // two identical photobooth strips on one print (cut down the middle)
+      const sw = 560, fw = 480, fh = 320, g = 24, top = 40, foot = 300, n = 4;
+      const W = sw * 2, H = top + n * fh + (n - 1) * g + foot, c = canvas(W, H), x = c.getContext('2d'), dark = darkFrame(o.frame);
+      paper(x, 0, 0, W, H, FRAMES[o.frame]);
+      for (let s2 = 0; s2 < 2; s2++) {
+        const ox = s2 * sw + (sw - fw) / 2;
+        for (let i = 0; i < n; i++) await photo(x, ps[i % ps.length], ox, top + i * (fh + g), fw, fh, { ...o, inCard: s2 === 1 });
+        const y0 = top + n * fh + (n - 1) * g, cx = s2 * sw + sw / 2; x.textAlign = 'center';
+        x.fillStyle = o.frame === 'red' ? INK : RED; x.font = '78px Anton, Impact, sans-serif'; x.fillText('PHOTOSUMMIT’26', cx, y0 + 120);
+        if (o.caption) { x.fillStyle = dark ? INK : '#2b2727'; fitFont(x, o.caption, '$px Caveat, cursive', 60, 460); x.fillText(o.caption, cx, y0 + 196); }
+        x.fillStyle = dark ? INK2 : '#7a736b'; x.font = '700 20px "Plus Jakarta Sans", sans-serif'; spaced(x, fmtDate(ps[0].time), cx, y0 + (o.caption ? 250 : 190), 4);
+      }
+      x.textAlign = 'left'; x.setLineDash([14, 12]); x.strokeStyle = dark ? 'rgba(244,241,236,.35)' : 'rgba(0,0,0,.25)'; x.lineWidth = 2;
+      x.beginPath(); x.moveTo(sw, 10); x.lineTo(sw, H - 10); x.stroke(); x.setLineDash([]);
+      return c;
+    },
+    async dump(ps, o) {
+      const W = 1080, H = 1350, c = canvas(W, H), x = c.getContext('2d'), n = Math.min(9, ps.length), dark = darkFrame(o.frame);
+      paper(x, 0, 0, W, H, FRAMES[o.frame]);
+      const head = 150, pad = 30, g = 12, cols = n <= 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);
+      const cw = (W - 2 * pad - (cols - 1) * g) / cols, ch = (H - head - pad - (rows - 1) * g) / rows;
+      for (let i = 0; i < n; i++) {
+        const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols, w = (W - 2 * pad - (inRow - 1) * g) / inRow;
+        await photo(x, ps[i], pad + (i % cols) * (w + g), head + r * (ch + g), w, ch, o);
+      }
+      x.fillStyle = o.frame === 'red' ? INK : RED; x.font = '70px Anton, Impact, sans-serif'; x.fillText('PHOTOSUMMIT’26', pad, 98);
+      x.fillStyle = dark ? INK : '#2b2727'; x.font = '64px Caveat, cursive'; x.textAlign = 'right';
+      fitFont(x, o.caption || 'photo dump ✦', '$px Caveat, cursive', 64, 440); x.fillText(o.caption || 'photo dump ✦', W - pad, 92);
+      x.fillStyle = dark ? INK2 : '#7a736b'; x.font = '700 18px "Plus Jakarta Sans", sans-serif'; spaced(x, `${n} SHOTS · ${fmtDate(ps[0].time)}`, W - pad, 126, 4);
+      x.textAlign = 'left'; void cw; return c;
+    },
+    async digicam(ps, o) {
+      // Y2K point-and-shoot: 4:3, flash glare, LCD overlay, orange date stamp
+      const W = 1440, H = 1080, c = canvas(W, H), x = c.getContext('2d');
+      await photo(x, ps[0], 0, 0, W, H, { ...o, date: false });
+      x.save(); x.globalCompositeOperation = 'screen';
+      let g = x.createRadialGradient(W * 0.24, H * 0.2, 0, W * 0.24, H * 0.2, W * 0.55); g.addColorStop(0, 'rgba(255,255,255,.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.restore();
+      g = x.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H * 0.95); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 6; x.font = 'bold 40px "Courier New", monospace';
+      x.fillText('▶ P', 60, 90);
+      x.beginPath(); x.moveTo(190, 52); x.lineTo(170, 84); x.lineTo(186, 84); x.lineTo(176, 112); x.lineTo(206, 74); x.lineTo(190, 74); x.lineTo(200, 52); x.closePath(); x.fill();
+      x.textAlign = 'right'; x.fillText('4M  [ 26 ]', W - 170, 90); x.textAlign = 'left';
+      x.lineWidth = 4; x.strokeRect(W - 140, 60, 76, 36); x.fillRect(W - 62, 70, 8, 16); for (let i = 0; i < 3; i++) x.fillRect(W - 133 + i * 23, 67, 18, 22);
+      x.lineWidth = 3; const bx = W / 2, by = H / 2, bs = 70, bl = 24;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { x.beginPath(); x.moveTo(bx + sx * bs, by + sy * (bs - bl)); x.lineTo(bx + sx * bs, by + sy * bs); x.lineTo(bx + sx * (bs - bl), by + sy * bs); x.stroke(); }
+      x.font = 'bold 26px "Courier New", monospace'; x.fillText(o.caption ? o.caption.slice(0, 28) : 'PHOTOSUMMIT’26', 60, H - 60);
+      const d = new Date(ps[0].time);
+      x.font = 'bold 58px "Courier New", monospace'; x.textAlign = 'right'; x.shadowColor = 'rgba(255,110,30,.9)'; x.shadowBlur = 18; x.fillStyle = '#ff9a3c';
+      x.fillText(`'${String(d.getFullYear()).slice(2)}  ${d.getMonth() + 1}  ${d.getDate()}`, W - 70, H - 70);
+      x.shadowBlur = 0; x.textAlign = 'left'; return c;
+    },
+    async contact(ps, o) {
+      const W = 1080, H = 1350, c = canvas(W, H), x = c.getContext('2d'), n = Math.max(1, Math.min(12, ps.length));
+      paper(x, 0, 0, W, H, '#f4f2ee');
+      x.fillStyle = '#1d1a17'; x.font = '800 24px "Plus Jakarta Sans", sans-serif'; spaced(x, 'PHOTOSUMMIT’26 — CONTACT SHEET', 40, 80, 5);
+      x.textAlign = 'right'; x.fillStyle = '#7a736b'; x.font = '700 20px "Plus Jakarta Sans", sans-serif'; spaced(x, fmtDate(ps[0].time), W - 40, 80, 4); x.textAlign = 'left';
+      const sx = 40, sw = 1000, fw = (sw - 32 - 36) / 4, fh = fw * 2 / 3, shh = fh + 66, top = 120, gap = 34;
+      for (let r = 0; r < 4; r++) {
+        const y = top + r * (shh + gap); x.fillStyle = '#1b1612'; x.fillRect(sx, y, sw, shh);
+        x.fillStyle = '#f4f2ee'; for (let hx = sx + 12; hx < sx + sw - 20; hx += 30) x.fillRect(hx, y + 9, 15, 11);
+        for (let i = 0; i < 4; i++) {
+          const k = r * 4 + i, fx = sx + 16 + i * (fw + 12), fy = y + 30;
+          await photo(x, ps[k % n], fx, fy, fw, fh, { ...o, inCard: k >= n, date: false });
+          x.fillStyle = '#e8963a'; x.font = 'bold 15px "Courier New", monospace'; x.fillText(`${k + 1}  ▶ ${k + 1}A`, fx, y + shh - 12);
+        }
+        x.fillStyle = '#e8963a'; x.textAlign = 'right'; x.fillText('PS26 400', sx + sw - 14, y + shh - 12); x.textAlign = 'left';
+      }
+      // grease pencil: circle the first frame, cross one out
+      const fx = sx + 16 + fw / 2, fy = top + 30 + fh / 2;
+      x.strokeStyle = 'rgba(211,33,44,.9)'; x.lineWidth = 7; x.lineCap = 'round';
+      for (const d of [0, 5]) { x.beginPath(); x.ellipse(fx + d, fy - d, fw * 0.62, fh * 0.7, -0.08, 0, Math.PI * 2); x.stroke(); }
+      if (n > 1) { const cx2 = sx + 16 + 2 * (fw + 12) + fw / 2, cy2 = top + (shh + gap) + 30 + fh / 2; x.beginPath(); x.moveTo(cx2 - 50, cy2 - 40); x.lineTo(cx2 + 50, cy2 + 40); x.moveTo(cx2 + 50, cy2 - 40); x.lineTo(cx2 - 50, cy2 + 40); x.stroke(); }
+      x.fillStyle = RED; x.font = '72px Caveat, cursive'; const note = o.caption || 'this one!! ✦';
+      fitFont(x, note, '$px Caveat, cursive', 72, 700); x.fillText(note, 60, top + 4 * (shh + gap) + 60);
+      x.fillStyle = '#7a736b'; x.font = '700 18px "Plus Jakarta Sans", sans-serif'; spaced(x, '@PHOTOGRAPHYCLUBVIT', 60, H - 40, 4);
+      return c;
+    },
+    async postcard(ps, o) {
+      // "Greetings from" with the photo showing through the big letters
+      const W = 1500, H = 1000, c = canvas(W, H), x = c.getContext('2d');
+      await blurBg(x, ps[0], o, W, H, 0.3);
+      const word = 'PHOTOSUMMIT', base = 690;
+      const off = canvas(W, H), ox = off.getContext('2d');
+      const fs = fitFont(ox, word, '$px Anton, Impact, sans-serif', 420, W - 140); ox.textAlign = 'center'; ox.fillStyle = '#fff'; ox.fillText(word, W / 2, base);
+      const pc = canvas(W, H); await photo(pc.getContext('2d'), ps[0], 0, base - fs * 0.95, W, fs * 1.05, o); ox.globalCompositeOperation = 'source-in'; ox.drawImage(pc, 0, 0);
+      x.font = `${fs}px Anton, Impact, sans-serif`; x.textAlign = 'center';
+      x.fillStyle = RED; x.fillText(word, W / 2 + 16, base + 16);
+      x.lineWidth = 16; x.strokeStyle = INK; x.lineJoin = 'round'; x.strokeText(word, W / 2, base);
+      x.drawImage(off, 0, 0);
+      x.save(); x.translate(130, 290); x.rotate(-5 * Math.PI / 180); x.textAlign = 'left'; x.fillStyle = INK; x.shadowColor = RED; x.shadowOffsetX = 6; x.shadowOffsetY = 6;
+      x.font = '150px Caveat, cursive'; x.fillText('Greetings from', 0, 0); x.restore();
+      x.textAlign = 'center'; x.fillStyle = INK; x.font = '800 32px "Plus Jakarta Sans", sans-serif'; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 10;
+      spaced(x, '’26  ·  THE PHOTOGRAPHY CLUB  ·  VIT', W / 2, base + 90, 8); x.shadowBlur = 0;
+      if (o.caption) { x.font = '72px Caveat, cursive'; x.fillText(o.caption, W / 2, H - 70); }
+      // stamp
+      x.save(); x.translate(W - 170, 150); x.rotate(6 * Math.PI / 180); x.fillStyle = INK; x.fillRect(-80, -95, 160, 190);
+      x.fillStyle = RED; x.fillRect(-64, -79, 128, 158); const L = await logo(INK); x.drawImage(L, -45, -55, 90, 90 * L.height / L.width);
+      x.fillStyle = INK; x.font = '800 16px "Plus Jakarta Sans", sans-serif'; x.textAlign = 'center'; x.fillText('PS26', 0, 64); x.restore();
+      x.strokeStyle = INK; x.lineWidth = 6; x.strokeRect(26, 26, W - 52, H - 52);
+      x.textAlign = 'left'; return c;
+    },
+    async ticket(ps, o) {
+      const W = 1600, H = 760, c = canvas(W, H), x = c.getContext('2d'), p0 = ps[0], dark = darkFrame(o.frame), ink = dark ? INK : '#1d1a17';
+      const bg = await loadImg('/assets/texture.jpg'); cover(x, bg, 0, 0, W, H); x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, 0, W, H);
+      const t = canvas(W, H), tx = t.getContext('2d'), L0 = 70, T0 = 90, R0 = W - 70, B0 = H - 90, perf = 1210;
+      paper(tx, L0, T0, R0 - L0, B0 - T0, FRAMES[o.frame]);
+      tx.globalCompositeOperation = 'destination-out';
+      for (const yy of [T0, B0]) { tx.beginPath(); tx.arc(perf, yy, 36, 0, Math.PI * 2); tx.fill(); }
+      tx.globalCompositeOperation = 'source-over';
+      x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 40; x.shadowOffsetY = 16; x.drawImage(t, 0, 0); x.restore();
+      await photo(x, p0, 110, 130, 600, 400, o);
+      x.fillStyle = dark ? INK2 : '#7a736b'; x.font = '800 22px "Plus Jakarta Sans", sans-serif';
+      spaced(x, p0.no ? `SHOT No. TPC${String(p0.no).padStart(3, '0')}` : 'LIVE PHOTO BOOTH', 110, 600, 4);
+      x.fillStyle = RED; x.font = '800 26px "Plus Jakarta Sans", sans-serif'; spaced(x, 'ADMIT ONE', 760, 190, 10);
+      x.fillStyle = ink; fitFont(x, 'PHOTOSUMMIT’26', '$px Anton, Impact, sans-serif', 110, 420); x.fillText('PHOTOSUMMIT’26', 760, 300);
+      x.font = '800 28px "Plus Jakarta Sans", sans-serif'; spaced(x, 'LIVE PHOTO BOOTH', 760, 350, 4);
+      const fld = (k, v, fx, fy) => { x.fillStyle = RED; x.font = '800 17px "Plus Jakarta Sans", sans-serif'; spaced(x, k, fx, fy, 4); x.fillStyle = ink; x.font = '34px "Playfair Display", serif'; x.fillText(v, fx, fy + 42); };
+      fld('DATE', fmtDate(p0.time), 760, 430); fld('VENUE', 'Foodys · VIT', 1000, 430);
+      if (o.caption) { x.fillStyle = ink; fitFont(x, o.caption, '$px Caveat, cursive', 60, 420); x.fillText(o.caption, 760, 600); }
+      else { x.fillStyle = dark ? INK2 : '#7a736b'; x.font = '700 20px "Plus Jakarta Sans", sans-serif'; spaced(x, 'THE PHOTOGRAPHY CLUB · VIT', 760, 590, 4); }
+      x.setLineDash([10, 10]); x.strokeStyle = dark ? 'rgba(244,241,236,.4)' : 'rgba(0,0,0,.3)'; x.lineWidth = 3; x.beginPath(); x.moveTo(perf, T0 + 44); x.lineTo(perf, B0 - 44); x.stroke(); x.setLineDash([]);
+      x.save(); x.translate(1300, H / 2); x.rotate(-Math.PI / 2); x.textAlign = 'center'; x.fillStyle = ink; x.font = '58px Anton, Impact, sans-serif'; x.fillText('ADMIT ONE', 0, 20);
+      x.fillStyle = RED; x.font = '800 18px "Plus Jakarta Sans", sans-serif'; spaced(x, 'PS26 · BOOTH', 0, 60, 6); x.restore();
+      x.save(); x.translate(1450, H / 2); x.rotate(-Math.PI / 2); barcode(x, -220, -60, 440, 120, Math.round(p0.time / 1000)); x.restore();
+      x.textAlign = 'left'; return c;
+    },
+    async news(ps, o) {
+      const W = 1080, H = 1350, c = canvas(W, H), x = c.getContext('2d'), ink = '#1b1916';
+      paper(x, 0, 0, W, H, '#ece7db');
+      x.fillStyle = ink; x.fillRect(50, 50, W - 100, 3);
+      x.textAlign = 'center'; fitFont(x, 'The Daily Summit', '600 $px "Playfair Display", serif', 120, W - 120); x.fillText('The Daily Summit', W / 2, 170);
+      x.fillRect(50, 196, W - 100, 4); x.fillRect(50, 206, W - 100, 1.5);
+      x.font = '700 18px "Plus Jakarta Sans", sans-serif'; spaced(x, `VOL. 26  ·  ${fmtDate(ps[0].time)}  ·  THE PHOTOGRAPHY CLUB, VIT  ·  FREE`, W / 2, 236, 4);
+      x.fillRect(50, 254, W - 100, 1.5);
+      const head = (o.caption || 'Local legend strikes a pose').toUpperCase();
+      fitFont(x, head, '$px Anton, Impact, sans-serif', 96, W - 100); x.fillText(head, W / 2, 360);
+      x.textAlign = 'left';
+      await photo(x, ps[0], 50, 395, W - 100, (W - 100) * 2 / 3, o);
+      const py = 395 + (W - 100) * 2 / 3;
+      x.fillStyle = '#4a4540'; x.font = 'italic 24px "Playfair Display", serif'; x.fillText('Pictured: caught mid-pose at the PhotoSummit’26 live booth.', 50, py + 40);
+      x.fillStyle = ink; x.fillRect(50, py + 62, W - 100, 1.5);
+      const colW = (W - 100 - 2 * 36) / 3;
+      for (let i = 0; i < 3; i++) {
+        const cx = 50 + i * (colW + 36);
+        if (i === 0) { x.fillStyle = ink; x.font = '800 20px "Plus Jakarta Sans", sans-serif'; x.fillText('VIT —', cx, py + 100); textBars(x, cx + 76, py + 90, colW - 76, 1, 3, 'rgba(27,25,22,.55)'); textBars(x, cx, py + 114, colW, 5, 7, 'rgba(27,25,22,.55)'); }
+        else textBars(x, cx, py + 90, colW, 6, 11 + i * 5, 'rgba(27,25,22,.55)');
+      }
+      x.fillStyle = RED; x.font = '800 16px "Plus Jakarta Sans", sans-serif'; spaced(x, 'CONTINUED AT THE BOOTH  ·  FOODYS  ▶', 50, H - 40, 4);
+      return c;
+    },
     async classic(ps, o) {
       const src = await processed(ps[0], o);
       const s = Math.min(1, 2048 / Math.max(src.width, src.height)), W = Math.round(src.width * s), H = Math.round(src.height * s);
@@ -545,7 +767,7 @@
     syncSliders();
     const u = used(), names = new Set(u.map((p) => p.name));
     root.querySelector('#stSub').textContent = `${layout().name} · ${u.length} photo${u.length > 1 ? 's' : ''}`;
-    root.querySelector('#stHint').textContent = st.layout === 'story' || st.layout === 'memories'
+    root.querySelector('#stHint').textContent = ['story', 'memories', 'scrapbook'].includes(st.layout)
       ? 'Drag to move · pinch to resize · twist to rotate'
       : 'Drag a photo to reframe · pinch to zoom';
     root.querySelectorAll('.st-ph').forEach((b, i) => {
