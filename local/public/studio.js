@@ -11,6 +11,10 @@
     { id: 'story', name: 'Story', max: 3, icon: '<rect x="11" y="3" width="18" height="34" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="12" width="12" height="13" fill="currentColor" opacity=".5" transform="rotate(-8 20 18)"/>' },
     { id: 'post', name: 'Post 4:5', max: 3, icon: '<rect x="8" y="5" width="24" height="30" fill="currentColor" opacity=".5"/><path d="M8 11V5h6M32 11V5h-6M8 29v6h6M32 29v6h-6" fill="none" stroke="#d3212c" stroke-width="2.5"/>' },
     { id: 'grid', name: 'Grid', max: 4, icon: '<rect x="6" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="9" width="10" height="10" fill="currentColor" opacity=".5"/><rect x="21" y="9" width="10" height="10" fill="currentColor" opacity=".5"/><rect x="9" y="21" width="10" height="10" fill="currentColor" opacity=".5"/><rect x="21" y="21" width="10" height="10" fill="currentColor" opacity=".5"/>' },
+    { id: 'memories', name: 'Memories', max: 3, icon: '<rect x="6" y="3" width="28" height="34" fill="currentColor" opacity=".25"/><rect x="9" y="7" width="13" height="15" fill="none" stroke="currentColor" stroke-width="2"/><rect x="18" y="18" width="13" height="15" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12" y="5" width="7" height="3" fill="currentColor"/>' },
+    { id: 'split', name: 'Split', max: 4, icon: '<rect x="8" y="3" width="24" height="34" fill="currentColor" opacity=".2"/><rect x="10" y="5" width="8" height="9" fill="currentColor" opacity=".6"/><rect x="10" y="16" width="8" height="9" fill="currentColor" opacity=".6"/><rect x="10" y="27" width="8" height="8" fill="currentColor" opacity=".6"/><rect x="20" y="12" width="10" height="23" fill="currentColor" opacity=".8"/>' },
+    { id: 'film', name: 'Film', max: 3, icon: '<rect x="12" y="2" width="16" height="36" fill="currentColor" opacity=".8" transform="rotate(-4 20 20)"/><g fill="#0a0a0a" transform="rotate(-4 20 20)"><rect x="15" y="6" width="10" height="7"/><rect x="15" y="16" width="10" height="7"/><rect x="15" y="26" width="10" height="7"/></g>' },
+    { id: 'magazine', name: 'Magazine', max: 1, icon: '<rect x="8" y="4" width="24" height="32" fill="currentColor" opacity=".45"/><rect x="11" y="7" width="18" height="5" fill="currentColor"/><path d="M11 26h9M11 29h6" stroke="#d3212c" stroke-width="2"/><rect x="24" y="28" width="6" height="5" fill="currentColor"/>' },
     { id: 'classic', name: 'Classic', max: 1, icon: '<rect x="5" y="9" width="30" height="22" fill="currentColor" opacity=".5"/><path d="M5 14V9h5M35 14V9h-5M5 26v5h5M35 26v5h-5" fill="none" stroke="#d3212c" stroke-width="2.5"/>' },
   ];
   const FILTERS = [['none', 'Original'], ['vivid', 'Vivid'], ['warm', 'Golden'], ['cool', 'Cool'], ['film', 'Film'], ['vintage', 'Vintage'], ['fade', 'Fade'], ['mono', 'Mono'], ['noir', 'Noir'], ['crimson', 'Crimson']];
@@ -200,6 +204,62 @@
     ctx.restore();
   }
 
+  // ---------- aesthetic helpers ----------
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const dotDate = (ms) => { const d = new Date(ms); return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`; };
+  // soft blurred photo backdrop (downscale -> upscale works on every browser, unlike ctx.filter)
+  async function blurBg(ctx, p, o, W, H, dim) {
+    const src = await processed(p, o);
+    const t = canvas(28, Math.round(28 * H / W)), tx = t.getContext('2d'); tx.imageSmoothingQuality = 'high'; cover(tx, src, 0, 0, t.width, t.height);
+    const m = canvas(Math.round(W / 6), Math.round(H / 6)), mx = m.getContext('2d'); mx.imageSmoothingQuality = 'high'; mx.drawImage(t, 0, 0, m.width, m.height);
+    ctx.imageSmoothingQuality = 'high'; ctx.drawImage(m, 0, 0, W, H);
+    ctx.fillStyle = `rgba(0,0,0,${dim})`; ctx.fillRect(0, 0, W, H);
+  }
+  function lightLeak(ctx, W, H) {
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    for (const [x, y, r, col] of [[0.14, 0.98, 0.42, '255,140,60,.5'], [0.55, 1.02, 0.36, '70,220,200,.32'], [0.92, 0.04, 0.3, '255,80,60,.22']]) {
+      const g = ctx.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * W);
+      g.addColorStop(0, `rgba(${col})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+  function tape(ctx, cx, cy, w, h, rot) {
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot * Math.PI / 180);
+    ctx.beginPath(); const z = h / 6;
+    ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(w / 2, -h / 2);
+    for (let i = 1; i <= 6; i++) ctx.lineTo(w / 2 + (i % 2 ? z * 0.6 : 0), -h / 2 + i * z);
+    ctx.lineTo(-w / 2, h / 2);
+    for (let i = 5; i >= 0; i--) ctx.lineTo(-w / 2 - (i % 2 ? z * 0.6 : 0), -h / 2 + i * z);
+    ctx.closePath(); ctx.fillStyle = 'rgba(232,230,220,.62)'; ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 6; ctx.fill(); ctx.shadowBlur = 0;
+    ctx.globalAlpha = 0.12; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = ctx.createPattern(noiseTile(), 'repeat'); ctx.fill();
+    ctx.restore();
+  }
+  // instant print (squarer window) with a label and a strip of tape; movable like the Story cards
+  async function instantCard(ctx, p, cx, cy, width, rot, o, id, label, tp) {
+    const f = id && o.free && o.free[id];
+    if (f) { cx += f.dx || 0; cy += f.dy || 0; width *= f.ds || 1; rot += f.dr || 0; }
+    const b = width * 0.06, pw = width - 2 * b, ph = pw * 0.92, hgt = b + ph + width * 0.24;
+    if (o.hits && id) o.hits.push({ kind: 'card', id, name: p.name, cx, cy, w: width, h: hgt, rot });
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot * Math.PI / 180);
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = width * 0.06; ctx.shadowOffsetY = width * 0.02;
+    ctx.fillStyle = FRAMES[o.frame]; ctx.fillRect(-width / 2, -hgt / 2, width, hgt); ctx.shadowColor = 'transparent';
+    paper(ctx, -width / 2, -hgt / 2, width, hgt, FRAMES[o.frame]);
+    await photo(ctx, p, -width / 2 + b, -hgt / 2 + b, pw, ph, { ...o, inCard: true });
+    if (label) {
+      ctx.fillStyle = darkFrame(o.frame) ? INK : '#232020'; ctx.textAlign = 'center';
+      fitFont(ctx, label, '500 $px "Plus Jakarta Sans", sans-serif', Math.round(width * 0.068), pw * 0.9);
+      spaced(ctx, label, 0, hgt / 2 - width * 0.095, width * 0.004); ctx.textAlign = 'left';
+    }
+    if (tp) tape(ctx, tp[0] * width, -hgt / 2 + tp[1] * width, width * 0.3, width * 0.1, tp[2]);
+    ctx.restore();
+  }
+  function barcode(ctx, x, y, w, h, seed) {
+    ctx.fillStyle = '#fff'; ctx.fillRect(x, y, w, h);
+    let r = seed % 997 + 7, px = x + 10; ctx.fillStyle = '#111';
+    while (px < x + w - 12) { r = (r * 73 + 41) % 1009; const bw = 2 + (r % 4); if (r % 3) ctx.fillRect(px, y + 8, bw, h - 34); px += bw + 2 + (r % 3); }
+    ctx.font = '700 15px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.fillText('PS26 · ' + String(seed).slice(-6), x + w / 2, y + h - 9); ctx.textAlign = 'left';
+  }
+
   // ---------- templates ----------
   const T = {
     async polaroid(ps, o) {
@@ -278,6 +338,86 @@
       x.textAlign = 'right';
       if (o.caption) { x.fillStyle = dark ? INK : '#2b2727'; fitFont(x, o.caption, '$px Caveat, cursive', 66, 430); x.fillText(o.caption, W - pad, pad + side + 92); }
       x.fillStyle = dark ? INK2 : '#7a736b'; x.font = '700 22px "Plus Jakarta Sans", sans-serif'; spaced(x, fmtDate(ps[0].time), W - pad, pad + side + (o.caption ? 140 : 110), 4);
+      x.textAlign = 'left'; return c;
+    },
+    async memories(ps, o) {
+      // taped instant prints over a blurred copy of the first photo, light leak at the bottom
+      const W = 1080, H = 1920, c = canvas(W, H), x = c.getContext('2d'), n = Math.min(3, ps.length);
+      await blurBg(x, ps[0], o, W, H, 0.42);
+      const g = x.createRadialGradient(W / 2, H / 2, W * 0.3, W / 2, H / 2, H * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      const date = dotDate(ps[0].time), parts = (o.caption || '').split('/').map((t) => t.trim()).filter(Boolean);
+      const defs = n === 1 ? [date] : n === 2 ? ['sweet memories', date] : ['sweet', 'memories', date];
+      const spots = n === 1 ? [[540, 930, 780, -2]] : n === 2 ? [[440, 680, 600, -3], [650, 1250, 600, 3]] : [[370, 470, 540, -2], [722, 960, 540, 2], [352, 1478, 540, -1.5]];
+      const tapes = [[0.05, 0.0, -2], [0.12, 0.01, 4], [-0.38, 0.03, -38]];
+      const fr = o.free || {}, order = [...Array(n).keys()].sort((a, b) => ((fr['card' + a] || {}).z || 0) - ((fr['card' + b] || {}).z || 0));
+      for (const i of order) await instantCard(x, ps[i], ...spots[i], o, 'card' + i, parts[i] || defs[i], tapes[i]);
+      lightLeak(x, W, H);
+      x.textAlign = 'center'; x.fillStyle = 'rgba(244,241,236,.75)'; x.font = '700 22px "Plus Jakarta Sans", sans-serif';
+      spaced(x, 'PHOTOSUMMIT’26  ·  @PHOTOGRAPHYCLUBVIT', W / 2, 1858, 5); x.textAlign = 'left';
+      return c;
+    },
+    async split(ps, o) {
+      // one big shot + a column of three, with the photo running behind (white hairline frames)
+      const W = 1080, H = 1920, c = canvas(W, H), x = c.getContext('2d'), m = 34, bw = 9;
+      await blurBg(x, ps[0], o, W, H, 0.12);
+      const pick = (i) => ps[i] || ps[(i - 1) % ps.length] || ps[0];
+      const lw = 420, lh = (H - 2 * m - 2 * 22) / 3;
+      const slot = async (p, sx, sy, sw, sh) => { x.fillStyle = '#f7f5f0'; x.fillRect(sx - bw, sy - bw, sw + 2 * bw, sh + 2 * bw); await photo(x, p, sx, sy, sw, sh, o); };
+      for (let i = 0; i < 3; i++) await slot(pick(i + 1), m + bw, m + bw + i * (lh + 22), lw - 2 * bw, lh - 2 * bw);
+      const rx = m + lw + 26, ry = 560, rw = W - rx - m;
+      await slot(ps[0], rx + bw, ry + bw, rw - 2 * bw, H - m - ry - 2 * bw);
+      const fr = o.free || {}, t = fr.caption || { dx: 0, dy: 0 }, text = o.caption || 'not perfect, just present.';
+      const cx = rx + rw / 2 + (t.dx || 0), cy = 400 + (t.dy || 0);
+      x.textAlign = 'center'; x.fillStyle = INK; x.shadowColor = 'rgba(0,0,0,.65)'; x.shadowBlur = 14;
+      const fs = fitFont(x, text, 'italic $px "Playfair Display", serif', 52, rw - 20); x.fillText(text, cx, cy);
+      const tw = x.measureText(text).width; o.hits?.push({ kind: 'text', id: 'caption', x: cx - tw / 2, y: cy - fs * 0.8, w: tw, h: fs });
+      x.font = '700 20px "Plus Jakarta Sans", sans-serif'; spaced(x, `PHOTOSUMMIT’26 · ${fmtDate(ps[0].time)}`, cx, cy + 56, 4);
+      x.shadowBlur = 0; x.textAlign = 'left'; return c;
+    },
+    async film(ps, o) {
+      // 35mm negative strip on paper; orange edge print
+      const W = 1080, H = 1920, c = canvas(W, H), x = c.getContext('2d'), n = Math.min(3, ps.length), A = -2 * Math.PI / 180;
+      paper(x, 0, 0, W, H, '#ebe5d8');
+      x.fillStyle = RED; x.font = '64px Anton, Impact, sans-serif'; x.fillText('PHOTOSUMMIT’26', 70, 130);
+      x.fillStyle = '#5c554c'; x.font = '700 21px "Plus Jakarta Sans", sans-serif'; x.textAlign = 'right'; spaced(x, '@PHOTOGRAPHYCLUBVIT', W - 70, 124, 3); x.textAlign = 'left';
+      const sw = 840, top = 180, sh = 1600, fw = 660, fh = 440, gap = (sh - n * fh) / (n + 1), mid = top + sh / 2;
+      x.save(); x.translate(W / 2, mid); x.rotate(A);
+      x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 40; x.shadowOffsetY = 14; x.fillStyle = '#1e1712'; x.fillRect(-sw / 2, -sh / 2, sw, sh); x.shadowColor = 'transparent';
+      x.fillStyle = '#ebe5d8';
+      for (let y = -sh / 2 + 26; y < sh / 2 - 50; y += 88) for (const hx of [-sw / 2 + 22, sw / 2 - 22 - 36]) { x.beginPath(); if (x.roundRect) x.roundRect(hx, y, 36, 52, 7); else x.rect(hx, y, 36, 52); x.fill(); }
+      for (let i = 0; i < n; i++) {
+        const fy = -sh / 2 + gap + i * (fh + gap);
+        x.fillStyle = '#0d0a08'; x.fillRect(-fw / 2 - 6, fy - 6, fw + 12, fh + 12);
+        await photo(x, ps[i], -fw / 2, fy, fw, fh, { ...o, inCard: true });
+        x.fillStyle = '#e8963a'; x.font = 'bold 22px "Courier New", monospace';
+        x.fillText(`▶ ${12 + i * 2}   ${12 + i * 2}A`, -fw / 2, fy - 18);
+        x.textAlign = 'right'; x.fillText('PS26 400 · VIT', fw / 2, fy - 18); x.textAlign = 'left';
+        // drag-to-reframe target (axis-aligned approximation of the tilted frame)
+        const ccy = mid + fy + fh / 2;
+        o.hits?.push({ kind: 'photo', id: 'photo:' + ps[i].name, name: ps[i].name, x: W / 2 - fw / 2, y: ccy - fh / 2, w: fw, h: fh, ex: fw * 0.2, ey: fh * 0.2 });
+      }
+      x.restore();
+      if (o.caption) { x.fillStyle = '#2b2522'; x.textAlign = 'center'; fitFont(x, o.caption, '$px Caveat, cursive', 76, 900); x.fillText(o.caption, W / 2, 1868); x.textAlign = 'left'; }
+      else { x.fillStyle = '#5c554c'; x.font = '700 22px "Plus Jakarta Sans", sans-serif'; x.textAlign = 'center'; spaced(x, fmtDate(ps[0].time), W / 2, 1860, 6); x.textAlign = 'left'; }
+      return c;
+    },
+    async magazine(ps, o) {
+      // 4:5 cover: masthead, cover lines, barcode
+      const W = 1080, H = 1350, c = canvas(W, H), x = c.getContext('2d');
+      await photo(x, ps[0], 0, 0, W, H, o);
+      let g = x.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 420);
+      g = x.createLinearGradient(0, H * 0.55, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.72)'); x.fillStyle = g; x.fillRect(0, H * 0.55, W, H * 0.45);
+      x.fillStyle = INK; x.textAlign = 'center'; fitFont(x, 'PHOTOSUMMIT', '600 $px "Playfair Display", serif', 190, W - 90);
+      if ('letterSpacing' in x) x.letterSpacing = '-3px'; x.fillText('PHOTOSUMMIT', W / 2, 205); if ('letterSpacing' in x) x.letterSpacing = '0px';
+      x.font = '700 22px "Plus Jakarta Sans", sans-serif'; spaced(x, `THE BOOTH ISSUE  ·  ${fmtDate(ps[0].time)}  ·  NO. 26`, W / 2, 252, 6);
+      x.textAlign = 'left';
+      x.fillStyle = RED; x.font = '78px Anton, Impact, sans-serif'; x.fillText('STRIKE A POSE', 56, H - 300);
+      x.fillStyle = INK; x.font = '800 30px "Plus Jakarta Sans", sans-serif'; x.fillText('Live from the PhotoSummit’26 booth', 56, H - 250);
+      if (o.caption) { fitFont(x, o.caption, 'italic $px "Playfair Display", serif', 64, 700); x.fillText(o.caption, 56, H - 150); }
+      x.font = '700 20px "Plus Jakarta Sans", sans-serif'; x.fillStyle = INK2; spaced(x, 'THE PHOTOGRAPHY CLUB · VIT', 56, H - 72, 5);
+      barcode(x, W - 56 - 190, H - 56 - 110, 190, 110, Math.round(ps[0].time / 1000));
+      x.save(); x.translate(W - 150, 360); x.rotate(12 * Math.PI / 180); x.fillStyle = RED; x.beginPath(); x.arc(0, 0, 92, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '42px Anton, Impact, sans-serif'; x.fillText('LIVE', 0, -4); x.font = '800 19px "Plus Jakarta Sans", sans-serif'; spaced(x, 'PHOTO BOOTH', 0, 30, 2); x.restore();
       x.textAlign = 'left'; return c;
     },
     async classic(ps, o) {
@@ -405,7 +545,7 @@
     syncSliders();
     const u = used(), names = new Set(u.map((p) => p.name));
     root.querySelector('#stSub').textContent = `${layout().name} · ${u.length} photo${u.length > 1 ? 's' : ''}`;
-    root.querySelector('#stHint').textContent = st.layout === 'story'
+    root.querySelector('#stHint').textContent = st.layout === 'story' || st.layout === 'memories'
       ? 'Drag to move · pinch to resize · twist to rotate'
       : 'Drag a photo to reframe · pinch to zoom';
     root.querySelectorAll('.st-ph').forEach((b, i) => {
@@ -564,7 +704,7 @@
   async function renderNow(q) {
     const token = ++rendering; busy.classList.add('on');
     try {
-      await Promise.all(['104px Caveat', '40px Anton', '700 20px "Plus Jakarta Sans"'].map((f) => document.fonts?.load(f)));
+      await Promise.all(['104px Caveat', '40px Anton', '700 20px "Plus Jakarta Sans"', '500 20px "Plus Jakarta Sans"', 'italic 40px "Playfair Display"', '600 40px "Playfair Display"'].map((f) => document.fonts?.load(f)));
       const o = { ...st, maxEdge: q === 'fast' ? 900 : 1700, hits: [], free: (st.free[st.layout] ||= {}) };
       const c = await T[st.layout](used(), o);
       if (token !== rendering) return null;
