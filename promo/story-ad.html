@@ -31,7 +31,7 @@
   .grid3 { position: absolute; inset: 0; background:
       linear-gradient(90deg, transparent calc(33.33% - 1px), rgba(255,255,255,.35) 0, rgba(255,255,255,.35) calc(33.33% + 1px), transparent 0, transparent calc(66.66% - 1px), rgba(255,255,255,.35) 0, rgba(255,255,255,.35) calc(66.66% + 1px), transparent 0),
       linear-gradient(0deg, transparent calc(33.33% - 1px), rgba(255,255,255,.35) 0, rgba(255,255,255,.35) calc(33.33% + 1px), transparent 0, transparent calc(66.66% - 1px), rgba(255,255,255,.35) 0, rgba(255,255,255,.35) calc(66.66% + 1px), transparent 0); }
-  #focus { left: 470px; top: 90px; width: 230px; height: 230px; border: 4px solid #fff; }
+  #focus { left: 253px; top: 137px; width: 230px; height: 230px; border: 4px solid #fff; }
   #focus i { position: absolute; width: 22px; height: 22px; border: 0 solid currentColor; }
   #vfBrk i { position: absolute; width: 60px; height: 60px; border: 0 solid #fff; }
   #vfBot { left: 60px; right: 60px; top: 1024px; display: flex; justify-content: space-between; font-weight: 700; font-size: 24px; letter-spacing: .12em; color: var(--ink2); }
@@ -97,14 +97,17 @@
   #dBrand img { height: 120px; }
   #dBrand .kick { color: var(--ink2); font-size: 22px; line-height: 1.5; }
   #dTitle { left: 0; right: 0; top: 530px; text-align: center; font-size: 150px; line-height: 1; color: var(--red); white-space: nowrap; }
-  #dTag { left: 0; right: 0; top: 720px; text-align: center; font-weight: 800; font-size: 76px; line-height: 1.02; letter-spacing: -.02em; }
-  #dSerif { left: 0; right: 0; top: 920px; text-align: center; font-size: 42px; color: var(--ink2); }
-  #dWhen { left: 84px; right: 84px; top: 1060px; border-top: 2px solid var(--line); padding-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; }
+  #dTag { left: 0; right: 0; top: 715px; text-align: center; font-family: Anton, Impact, sans-serif; line-height: 1; }
+  #dTag .a1 { font-size: 104px; }
+  #dTag .a2 { font-size: 150px; color: var(--red); display: inline-flex; align-items: center; gap: 16px; margin-top: 6px; }
+  #dTag .a2 svg { width: 92px; height: 116px; }
+  #dSerif { left: 0; right: 0; top: 1000px; text-align: center; font-size: 42px; color: var(--ink2); }
+  #dWhen { left: 84px; right: 84px; top: 1090px; border-top: 2px solid var(--line); padding-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; }
   #dWhen > div { opacity: 0; }
   .label { font-weight: 800; color: var(--red); text-transform: uppercase; letter-spacing: .24em; font-size: 19px; }
   .v { font-family: 'Playfair Display', serif; font-size: 36px; margin-top: 6px; }
   .v small { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 21px; color: var(--ink2); margin-top: 4px; }
-  #cta { left: 50%; top: 1440px; transform: translateX(-50%); background: var(--red); color: #fff; padding: 26px 46px; font-weight: 800; font-size: 34px; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; }
+  #cta { left: 50%; top: 1470px; transform: translateX(-50%); background: var(--red); color: #fff; padding: 26px 46px; font-weight: 800; font-size: 34px; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -115,7 +118,7 @@
   <!-- A: viewfinder + countdown -->
   <div class="a" id="vfTop"><span><b>●</b> LIVE VIEW</span><span>1/200 · f/2.8 · ISO 400</span></div>
   <div class="a" id="vf">
-    <img id="vfImg" src="assets/ad/c31.jpg" alt="">
+    <img id="vfImg" src="assets/ad/c58.jpg" alt="">
     <div class="grid3"></div>
     <div class="a" id="focus"></div>
     <div id="vfBrk"><i style="left:22px;top:22px;border-top-width:5px;border-left-width:5px"></i><i style="right:22px;top:22px;border-top-width:5px;border-right-width:5px"></i><i style="left:22px;bottom:22px;border-bottom-width:5px;border-left-width:5px"></i><i style="right:22px;bottom:22px;border-bottom-width:5px;border-right-width:5px"></i></div>
@@ -127,9 +130,9 @@
   <div class="a kick" id="getReady" style="color:var(--ink2)">Strike a pose</div>
 
   <!-- B: developed polaroids -->
-  <div class="a pol" id="p2"><img src="assets/ad/f32.jpg" alt=""><div class="cap">No. <b>TPC</b>032</div><div class="hand">squad ✦</div></div>
-  <div class="a pol" id="p3"><img src="assets/ad/f57.jpg" alt=""><div class="cap">No. <b>TPC</b>057</div><div class="hand">main character</div></div>
-  <div class="a pol" id="p1"><img id="p1img" src="assets/ad/f31.jpg" alt=""><div class="cap">No. <b>TPC</b>031</div><div class="hand">strike a pose ✦</div></div>
+  <div class="a pol" id="p2"><img src="assets/ad/f48.jpg" alt=""><div class="cap">No. <b>TPC</b>048</div><div class="hand">besties ✦</div></div>
+  <div class="a pol" id="p3"><img src="assets/ad/f55.jpg" alt=""><div class="cap">No. <b>TPC</b>055</div><div class="hand">chill mode</div></div>
+  <div class="a pol" id="p1"><img id="p1img" src="assets/ad/f58.jpg" alt=""><div class="cap">No. <b>TPC</b>058</div><div class="hand">main character ✦</div></div>
   <div class="a line1 anton" id="bL1">STRIKE A POSE.</div>
   <div class="a line1 anton" id="bL2" style="top:398px;color:var(--red)">KEEP THE SHOT.</div>
   <div class="a" id="sticker">Live photo booth</div>
@@ -160,15 +163,15 @@
   <!-- D: end card -->
   <div class="a" id="dBrand"><img src="assets/logo-stamp.png" alt=""><div class="kick">The Photography Club · VIT<br>presents</div></div>
   <div class="a anton" id="dTitle">PHOTOSUMMIT’26</div>
-  <div class="a" id="dTag">Strike a pose.<br>Keep the shot.</div>
-  <div class="a serif" id="dSerif">Find the live photo booth at the summit.</div>
+  <div class="a" id="dTag"><div class="a1">COME VISIT US</div><div class="a2"><svg viewBox="0 0 24 30"><path d="M12 1.5C6.2 1.5 2 5.8 2 11.4 2 18.6 12 28.5 12 28.5S22 18.6 22 11.4C22 5.8 17.8 1.5 12 1.5Z" fill="#d3212c" stroke="#f4f1ec" stroke-width="1.6"/><circle cx="12" cy="11.2" r="3.8" fill="#f4f1ec"/></svg>AT FOODYS</div></div>
+  <div class="a serif" id="dSerif">The live photo booth is at the photography expo.</div>
   <div class="a" id="dWhen">
     <div><div class="label">Date</div><div class="v">December 12, 2026</div></div>
     <div style="align-self:end"><img src="assets/sony-w.png" alt="Sony" style="height:50px;display:block"></div>
     <div><div class="label">Expert talk</div><div class="v">01:00 – 04:30 PM<small>Era Sezhiyan Auditorium</small></div></div>
     <div><div class="label">Photography expo</div><div class="v">05:00 – 08:00 PM<small>Foodys</small></div></div>
   </div>
-  <div class="a" id="cta">See you there →</div>
+  <div class="a" id="cta">See you at Foodys →</div>
 
   <div class="a" id="flash"></div>
 </div>
@@ -191,7 +194,7 @@ function put(el, { o = 1, x = 0, y = 0, s = 1, r = 0, extra = '' } = {}) {
 const win = (t, a, b, fi = .3, fo = .3) => Math.min(k(t, a, a + fi), 1 - k(t, b - fo, b));
 
 // phone gallery tiles
-const TH = [31, 32, 57, 48, 30, 58, 43, 55, 54, 56];
+const TH = [58, 48, 55, 44, 49, 33, 47, 31, 32, 57];
 $('tiles').innerHTML = TH.map((n) => `<div class="tile"><img src="assets/ad/t${n}.jpg" alt=""><div class="ring"></div><div class="chk">✓</div><div class="no">No. <b>TPC</b>0${n}</div></div>`).join('');
 const tiles = [...document.querySelectorAll('.tile')];
 
