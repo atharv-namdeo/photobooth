@@ -105,3 +105,14 @@
 .st-hint { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 3; pointer-events: none; white-space: nowrap;
   font: 700 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); background: rgba(0,0,0,.6); padding: 4px 8px; }
 .st-hint.warn { color: #fff; background: var(--red); }
+
+/* stickers tab */
+.st-stk { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.st-sk { width: 48px; height: 48px; border: 1px solid var(--line); background: #151414; color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.st-sk:active { transform: scale(.92); }
+.st-sk.k-heart { color: var(--red); font-size: 26px; }
+.st-sk.k-burst, .st-sk.k-badge { font: 400 13px var(--display); background: var(--red); color: #fff; letter-spacing: .02em; }
+.st-sk.k-badge { background: #151414; color: var(--red); border-radius: 50%; border: 2px solid #fff; }
+.st-sk.k-tape { color: rgba(211,33,44,.8); }
+.st-h { display: flex; justify-content: space-between; align-items: center; font: 800 10px var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-2); margin: 6px 0; }
+.st-foot .st-btn { padding-left: 6px; padding-right: 6px; letter-spacing: .1em; }

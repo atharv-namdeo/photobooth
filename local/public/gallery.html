@@ -9,7 +9,7 @@
 <link rel="icon" href="/assets/monogram.png">
 <link rel="stylesheet" href="/theme.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap">
-<link rel="stylesheet" href="/studio.css?v=14">
+<link rel="stylesheet" href="/studio.css?v=15">
 <style>
   body { min-height: 100vh; }
   body.selecting { padding-bottom: 96px; }
@@ -73,7 +73,7 @@
   .shotno { color: var(--ink); }
   .shotno .ttl { color: var(--red-hot, #ff4a55); }
   .tile.fresh { animation: drop .6s cubic-bezier(.2,1.3,.4,1); }
-  .tile.fresh::after { content: 'NEW'; position: absolute; top: 8px; right: 8px; background: var(--red); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .2em; padding: 4px 7px; }
+  .tile.fresh::after { content: 'NEW'; position: absolute; top: 8px; left: 8px; background: var(--red); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .2em; padding: 4px 7px; }
   @keyframes drop { from { transform: translateY(-14px) scale(.94); opacity: 0; } }
   /* selection */
   .tile .chk { position: absolute; top: 9px; left: 9px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.35);
@@ -83,6 +83,15 @@
   .tile.sel img { transform: scale(.92); opacity: .85; }
   .tile.sel .chk { background: var(--red); border-color: var(--red); }
   .tile.sel .chk::before { content: '✓'; }
+  /* favourites */
+  .tile .fav { position: absolute; right: 7px; top: 7px; z-index: 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(0,0,0,.45); color: #fff; font-size: 17px; line-height: 1; box-shadow: 0 1px 6px rgba(0,0,0,.4); transition: transform .15s; }
+  .tile .fav.on { background: var(--red); }
+  .tile .fav:active { transform: scale(.85); }
+  body.selecting .tile .fav { display: none; }
+  .tbtn.mine[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; box-shadow: none; }
+  .lbfav[aria-pressed="true"] { background: var(--red) !important; border-color: var(--red) !important; color: #fff !important; }
+  @media (max-width: 480px) { .toolbar { overflow-x: auto; scrollbar-width: none; } .toolbar::-webkit-scrollbar { display: none; } }
 
   .empty { text-align: center; padding: 70px 10px; color: var(--ink-2); }
   .empty .value { font-size: 24px; margin-top: 10px; }
@@ -171,6 +180,7 @@
       <button data-v="new" aria-pressed="true">Newest</button><button data-v="old" aria-pressed="false">Oldest</button>
     </div>
     <span class="grow"></span>
+    <button class="tbtn mine" id="mineBtn" aria-pressed="false" title="Show only the photos you hearted">♥ <span id="mineN">0</span></button>
     <button class="tbtn" id="selBtn" aria-pressed="false">Select</button>
     <button class="tbtn red" id="allBtn">↓ All</button>
   </div>
@@ -224,7 +234,7 @@
     <button class="nav next" id="next" aria-label="Next">→</button>
   </div>
   <div class="foot">
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><a class="save" id="save" href="#">↓ Save photo</a><button class="save" id="lbCreate" style="background:none;border:1px solid var(--ink);cursor:pointer">✦ Create</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><a class="save" id="save" href="#">↓ Save photo</a><button class="save" id="lbCreate" style="background:none;border:1px solid var(--ink);cursor:pointer">✦ Create</button><button class="save" id="lbStory" style="background:none;border:1px solid var(--ink);cursor:pointer">Story ↗</button><button class="save lbfav" id="lbFav" aria-pressed="false" style="background:none;border:1px solid var(--ink);cursor:pointer" aria-label="Favourite">♥</button></div>
     <a class="orig" id="orig" href="#">Original camera file · <span id="origSize"></span></a>
     <div class="tip" id="tip">Swipe for more</div>
   </div>
@@ -242,6 +252,10 @@ let sort = store.get('sort', 'new');
 let selecting = false;
 const selected = new Set();
 let pendingNew = 0;
+// favourites live on this phone only (no login): a convenience, so localStorage is fine
+const favs = new Set(store.get('favs', []));
+let mineOnly = false;
+const saveFavs = () => store.set('favs', [...favs]);
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 $('tip').textContent = isIOS ? 'iPhone: long-press the photo → “Save to Photos”' : 'Swipe for more';
 
@@ -255,8 +269,23 @@ let rank = new Map();            // name -> shot number (oldest = 1)
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
 
 function rebuildView() {
-  view = sort === 'new' ? photos.slice() : photos.slice().reverse();
+  const base = mineOnly ? photos.filter((p) => favs.has(p.name)) : photos;
+  view = sort === 'new' ? base.slice() : base.slice().reverse();
   rank = new Map(photos.map((p, i) => [p.name, p.no || photos.length - i]));
+  syncMine();
+}
+function syncMine() {
+  const n = photos.filter((p) => favs.has(p.name)).length;
+  $('mineN').textContent = n; $('mineBtn').setAttribute('aria-pressed', mineOnly);
+  $('allBtn').textContent = mineOnly ? `↓ Mine (${n})` : `↓ All (${photos.length})`; $('allBtn').disabled = !(mineOnly ? n : photos.length);
+}
+function toggleFav(name) {
+  favs.has(name) ? favs.delete(name) : favs.add(name); saveFavs();
+  const on = favs.has(name);
+  document.querySelectorAll(`.tile[data-name="${esc(name)}"] .fav`).forEach((f) => f.classList.toggle('on', on));
+  if (lbName === name) $('lbFav').setAttribute('aria-pressed', on);
+  if (mineOnly && !on) render(); else syncMine();
+  if (on) toast('♥ Saved to Mine — tap ♥ at the top to see them');
 }
 
 // ---------- tiles & sections ----------
@@ -265,7 +294,8 @@ function tile(p, fresh) {
   b.className = 'tile' + (fresh ? ' fresh' : '') + (selected.has(p.name) ? ' sel' : '');
   b.dataset.name = p.name; b.dataset.time = p.time;
   b.setAttribute('aria-label', 'Photo taken at ' + fmt(p.time));
-  b.innerHTML = `<img alt="" loading="lazy" decoding="async"><span class="chk" aria-hidden="true"></span><span class="no">No. <b>TPC</b><span class="n"></span> · ${fmt(p.time)}</span>`;
+  b.innerHTML = `<img alt="" loading="lazy" decoding="async"><span class="chk" aria-hidden="true"></span><span class="no">No. <b>TPC</b><span class="n"></span> · ${fmt(p.time)}</span><span class="fav${favs.has(p.name) ? ' on' : ''}" role="button" aria-label="Favourite">♥</span>`;
+  b.querySelector('.fav').onclick = (e) => { e.stopPropagation(); toggleFav(p.name); };
   const img = b.querySelector('img'); img.onload = () => { img.classList.add('ok'); img.classList.toggle('tall', img.naturalHeight > img.naturalWidth); }; img.src = p.thumb;
   b.onclick = () => selecting ? toggle(p.name, b) : openLb(view.findIndex((x) => x.name === p.name));
   return b;
@@ -296,7 +326,11 @@ function render() {
   rebuildView();
   const box = $('sections'); box.innerHTML = '';
   $('count').textContent = photos.length;
-  $('allBtn').textContent = `↓ All (${photos.length})`; $('allBtn').disabled = !photos.length;
+  syncMine();
+  if (mineOnly && !view.length) {
+    box.innerHTML = `<div class="empty"><div class="label">No favourites yet</div><div class="value">Tap ♥ on your photos — they’ll collect here for one-tap download.</div></div>`;
+    return;
+  }
   if (!photos.length) {
     box.innerHTML = `<div class="empty"><div class="label">Nothing yet</div><div class="value">Strike a pose at the booth — your photo lands here in seconds.</div></div>`;
     return;
@@ -319,9 +353,9 @@ function apply(list, first) {
   const added = list.filter((p) => !have.has(p.name));
   photos = list; pruneSel(); rebuildView(); syncLbArrows();
   if (!photos.length) return render();
-  for (const p of added) placeTile(p, true);
+  for (const p of added) if (!mineOnly || favs.has(p.name)) placeTile(p, true);
   $('count').textContent = photos.length;
-  $('allBtn').textContent = `↓ All (${photos.length})`; $('allBtn').disabled = !photos.length;
+  syncMine();
   numberTiles();
   if (added.length && sort === 'new' && window.scrollY > 400) {
     pendingNew += added.length;
@@ -351,7 +385,11 @@ function toggle(name, el) {
   el.classList.toggle('sel', selected.has(name));
   renderSel();
 }
-function pruneSel() { const now = new Set(photos.map((p) => p.name)); for (const n of selected) if (!now.has(n)) selected.delete(n); renderSel(); }
+function pruneSel() {
+  const now = new Set(photos.map((p) => p.name)); for (const n of selected) if (!now.has(n)) selected.delete(n);
+  if (photos.length) { let ch = false; for (const n of favs) if (!now.has(n)) { favs.delete(n); ch = true; } if (ch) saveFavs(); }
+  renderSel();
+}
 function renderSel() {
   const list = photos.filter((p) => selected.has(p.name));
   $('selCount').textContent = list.length;
@@ -365,7 +403,15 @@ $('selNoneBtn').onclick = () => { selected.clear(); document.querySelectorAll('.
 $('selDlBtn').onclick = () => openSheet(view.filter((p) => selected.has(p.name)), false);
 $('selCreateBtn').onclick = () => window.Studio?.open(view.filter((p) => selected.has(p.name)));
 $('lbCreate').onclick = () => { const p = lbPhoto(); if (p) window.Studio?.open([p]); };
-$('allBtn').onclick = () => openSheet(view.slice(), true);
+$('allBtn').onclick = () => openSheet(view.slice(), !mineOnly);
+$('mineBtn').onclick = () => { mineOnly = !mineOnly; render(); window.scrollTo({ top: $('sections').offsetTop - 80, behavior: 'smooth' }); };
+$('lbFav').onclick = () => { const p = lbPhoto(); if (p) toggleFav(p.name); };
+$('lbStory').onclick = async () => {
+  const p = lbPhoto(); if (!p || !window.Studio?.shareStory) return;
+  toast('Tag @photographyclubvit — copied! Paste it on your story');
+  try { const r = await window.Studio.shareStory(p); if (r === 'saved') toast('Story image saved · post it & tag @photographyclubvit'); }
+  catch { toast('Could not prepare the story — try Save photo'); }
+};
 
 // ---------- download sheet ----------
 const SHARE_MAX = 20;
@@ -446,6 +492,7 @@ function showLb(i) {
   const hi = new Image(); hi.onload = () => { if (lbName === p.name) img.src = p.web; }; hi.src = p.web;
   $('save').href = p.download; $('orig').href = p.original; $('origSize').textContent = mb(p.size);
   $('lbNo').innerHTML = shotNo(rank.get(p.name), p.time, p);
+  $('lbFav').setAttribute('aria-pressed', favs.has(p.name));
   $('prev').style.visibility = i > 0 ? 'visible' : 'hidden';
   $('next').style.visibility = i < view.length - 1 ? 'visible' : 'hidden';
 }
@@ -484,6 +531,6 @@ poll();
 setInterval(() => { if (!document.hidden) poll(); }, 6000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 </script>
-<script src="/studio.js?v=14"></script>
+<script src="/studio.js?v=15"></script>
 </body>
 </html>

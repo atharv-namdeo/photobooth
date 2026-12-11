@@ -217,6 +217,11 @@
           <button class="tog" id="cropBtn" hidden>Crop</button>
         </div>
       </div>
+      <div class="ctl"><span class="label">Theme</span>
+        <div class="seg" id="themeSeg" title="Frame style for the NEXT shots (camera button or dashboard)">
+          <button data-v="classic">Classic</button><button data-v="minimal">Minimal</button><button data-v="polaroid">Polaroid</button><button data-v="film">Film</button><button data-v="y2k">Y2K</button>
+        </div>
+      </div>
       <div class="ctl"><span class="label">Timer</span>
         <div class="seg" id="timerSeg">
           <button data-v="0">Off</button><button data-v="3">3s</button><button data-v="5">5s</button><button data-v="10">10s</button>
@@ -535,7 +540,7 @@ async function capture() {
     // save the CLEAN shot (the laptop adds the poster frame to the gallery copy, and the
     // gallery Studio needs the unframed image); the frame is drawn only on the on-screen review
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.93));
-    if (state.frame) drawPosterFrame(ctx, w, h);
+    if (state.frame && boothTheme === 'classic') drawPosterFrame(ctx, w, h);
     const preview = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.8));
     const local = URL.createObjectURL(preview);
     $('review').innerHTML = `<img src="${local}" alt="">`;
@@ -602,6 +607,15 @@ function renderStrip() {
   photos.slice(0, 30).forEach((p) => box.appendChild(thumbEl(p)));
 }
 
+// booth theme (server-side frame for every new photo)
+let boothTheme = 'classic';
+function showTheme(t) { boothTheme = t; document.querySelectorAll('#themeSeg button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === t)); }
+document.querySelectorAll('#themeSeg button').forEach((b) => b.onclick = async () => {
+  try { const r = await fetch('/api/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: b.dataset.v }) });
+    showTheme((await r.json()).theme); toast(`Theme: ${b.textContent} — next shots use it`); } catch { toast('Could not change theme', true); }
+});
+fetch('/api/theme').then((r) => r.json()).then((j) => showTheme(j.theme)).catch(() => {});
+
 async function loadInfo() {
   const info = await (await fetch('/api/info')).json();
   $('qr').insertAdjacentHTML('beforeend', info.qr);
@@ -612,6 +626,7 @@ function connectEvents() {
   const es = new EventSource('/api/events');
   es.addEventListener('hello', () => { $('liveChip').classList.add('live'); $('liveText').textContent = 'Live'; });
   es.addEventListener('incoming', (e) => incomingShot(JSON.parse(e.data).name));
+  es.addEventListener('theme', (e) => showTheme(JSON.parse(e.data).theme));
   es.addEventListener('photo', (e) => {
     const p = JSON.parse(e.data);
     if (photos.some((x) => x.name === p.name)) return;

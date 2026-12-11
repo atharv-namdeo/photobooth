@@ -56,6 +56,17 @@ const framed = (name) => FRAME_TETHER && !!sharp && !/_nf\.[^.]+$/i.test(name);
 
 for (const d of [PHOTO_DIR, CACHE_DIR, TRASH_DIR]) fs.mkdirSync(d, { recursive: true });
 
+// ---------- booth themes ----------
+// The operator picks a frame theme on the dashboard; every NEW photo is stamped with the theme that was
+// active when it arrived (remembered in .cache/themes.json, so restarts keep it).
+const THEMES = ['classic', 'minimal', 'polaroid', 'film', 'y2k'];
+const THEME_FILE = path.join(CACHE_DIR, 'themes.json');
+let themes = { current: 'classic', photos: {} };
+try { themes = { ...themes, ...JSON.parse(fs.readFileSync(THEME_FILE, 'utf8')) }; } catch {}
+let themeSaveTimer;
+const saveThemes = () => { clearTimeout(themeSaveTimer); themeSaveTimer = setTimeout(() => fsp.writeFile(THEME_FILE, JSON.stringify(themes)).catch(() => {}), 400); };
+const themeOf = (name) => (THEMES.includes(themes.photos[name]) ? themes.photos[name] : 'classic');
+
 // ---------- network ----------
 function lanAddress() {
   const skip = /vmware|virtual|vbox|hyper-v|vethernet|wsl|docker|loopback|bluetooth|tailscale|zerotier/i;
@@ -89,7 +100,10 @@ async function waitStable(file) {
   return fsp.stat(file).catch(() => null);
 }
 
-function variantPath(name, kind) { return path.join(CACHE_DIR, `${kind === 'web' && framed(name) ? 'webf' : kind}-${name}.jpg`); }
+function variantPath(name, kind) {
+  if (kind === 'web' && framed(name)) { const t = themeOf(name); return path.join(CACHE_DIR, `${t === 'classic' ? 'webf' : 'webf-' + t}-${name}.jpg`); }
+  return path.join(CACHE_DIR, `${kind}-${name}.jpg`);
+}
 async function makeVariant(name, kind) {
   const src = path.join(PHOTO_DIR, name);
   if (!sharp) return src;
@@ -104,7 +118,13 @@ async function makeVariant(name, kind) {
         .resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true });
       if (kind === 'web' && framed(name)) {
         const { data, info } = await base.toBuffer({ resolveWithObject: true });
-        await sharp(data).composite(await frameLayers(info.width, info.height)).jpeg({ quality: q, mozjpeg: true }).toFile(tmp);
+        const t = themeOf(name), when = (await fsp.stat(src)).mtime;
+        if (t === 'classic') await sharp(data).composite(await frameLayers(info.width, info.height)).jpeg({ quality: q, mozjpeg: true }).toFile(tmp);
+        else {
+          const f = await themeFrame(t, info.width, info.height, when);
+          const img = f.extend ? await sharp(data).extend(f.extend).toBuffer() : data;
+          await sharp(img).composite(f.layers).jpeg({ quality: q, mozjpeg: true }).toFile(tmp);
+        }
       } else {
         await base.jpeg({ quality: q, mozjpeg: true }).toFile(tmp);
       }
@@ -148,8 +168,97 @@ async function frameLayers(w, h) {
   ];
 }
 
+// seven-segment digits as SVG (no fonts needed: librsvg font support varies by machine)
+function seg7(text, x, y, h, color, skew = -8) {
+  const w = h * 0.56, t = h * 0.13, g = t * 0.18, adv = w + t * 1.7, S = { a: [t, 0, w - 2 * t, t], b: [w - t, t, t, h / 2 - t], c: [w - t, h / 2, t, h / 2 - t],
+    d: [t, h - t, w - 2 * t, t], e: [0, h / 2, t, h / 2 - t], f: [0, t, t, h / 2 - t], g: [t, h / 2 - t / 2, w - 2 * t, t] };
+  const D = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+  let out = '', cx = x;
+  for (const ch of String(text)) {
+    if (ch === ' ') { cx += adv * 0.55; continue; }
+    if (ch === "'") { out += `<rect x="${cx}" y="${y}" width="${t}" height="${h * 0.3}"/>`; cx += t * 2.4; continue; }
+    for (const k of D[ch] || '') { const [a, b, c, d] = S[k]; out += `<rect x="${cx + a + g}" y="${y + b + g}" width="${Math.max(1, c - 2 * g)}" height="${Math.max(1, d - 2 * g)}" rx="${t * 0.3}"/>`; }
+    cx += adv;
+  }
+  return { svg: `<g fill="${color}" transform="skewX(${skew})" style="transform-box:fill-box">${out}</g>`, width: cx - x };
+}
+const dateDigits = (d) => `'${String(d.getFullYear()).slice(2)} ${d.getMonth() + 1} ${d.getDate()}`;
+async function stampParts(u, { dark = false, scale = 1 } = {}) {
+  const k = (u / 100) * scale, R = Math.round;
+  const title = await sharp(STAMP.title).resize({ width: Math.max(1, R(4723 * k)) }).png().toBuffer({ resolveWithObject: true });
+  let sub = sharp(STAMP.subtitle).resize({ width: Math.max(1, R(3727 * k)) });
+  if (dark) sub = sub.ensureAlpha().linear([0, 0, 0, 1], [40, 36, 34, 0]);
+  sub = await sub.png().toBuffer({ resolveWithObject: true });
+  let logo = sharp(STAMP.logo).resize({ height: Math.max(1, R(11 * u * scale)) });
+  if (dark) logo = logo.ensureAlpha().linear([0, 0, 0, 1], [34, 30, 30, 0]);
+  logo = await logo.png().toBuffer({ resolveWithObject: true });
+  return { title, sub, logo };
+}
+// non-classic booth themes → { extend?, layers } for sharp
+async function themeFrame(theme, w, h, when) {
+  const u = Math.min(w, h) / 100, R = Math.round;
+  if (theme === 'minimal') {
+    const { title, logo } = await stampParts(u, { scale: 0.62 });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity="0"/><stop offset="1" stop-opacity=".4"/></linearGradient></defs><rect y="${R(h * 0.8)}" width="${w}" height="${R(h * 0.2) + 1}" fill="url(#g)"/></svg>`;
+    return { layers: [{ input: Buffer.from(svg), top: 0, left: 0 },
+      { input: title.data, left: R(4 * u), top: R(h - 4 * u - title.info.height) },
+      { input: logo.data, left: R(w - 4 * u - logo.info.width), top: R(h - 4 * u - logo.info.height) }] };
+  }
+  if (theme === 'polaroid') {
+    const b = R(4 * u), foot = R(21 * u), W = w + 2 * b, H = h + b + foot;
+    const { title, sub, logo } = await stampParts(u, { dark: true, scale: 0.95 });
+    const dd = seg7(dateDigits(when), 0, 0, 3.2 * u, '#9b928a', 0);
+    const dsvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${R(dd.width + 4)}" height="${R(3.4 * u)}">${dd.svg}</svg>`;
+    const ty = h + b + R(5 * u);
+    return { extend: { top: b, left: b, right: b, bottom: foot, background: '#f7f5f0' }, layers: [
+      { input: title.data, left: b + R(2 * u), top: ty },
+      { input: sub.data, left: b + R(2.2 * u), top: ty + title.info.height + R(1.6 * u) },
+      { input: logo.data, left: R(W - b - 2 * u - logo.info.width), top: R(H - 3.5 * u - logo.info.height) },
+      { input: Buffer.from(dsvg), left: R(W - b - 5 * u - logo.info.width - dd.width), top: R(H - 3.5 * u - logo.info.height / 2 - 1.7 * u) }] };
+  }
+  if (theme === 'film') {
+    const side = R(3 * u), band = R(10 * u), W = w + 2 * side, H = h + 2 * band;
+    const hw = 3.2 * u, hh = 4.4 * u, holes = [];
+    for (let x = 2 * u; x < W - hw - u; x += 7 * u) for (const y of [1.6 * u, H - 1.6 * u - hh]) holes.push(`<rect x="${R(x)}" y="${R(y)}" width="${R(hw)}" height="${R(hh)}" rx="${R(0.6 * u)}" fill="#d9d2c4"/>`);
+    const n1 = seg7('26', 0, 0, 2.6 * u, '#e8963a', 0), n2 = seg7('26', 0, 0, 2.6 * u, '#e8963a', 0);
+    const tri = (x, y) => `<path d="M${R(x)} ${R(y)}l${R(2.2 * u)} ${R(1.3 * u)}l${-R(2.2 * u)} ${R(1.3 * u)}z" fill="#e8963a"/>`;
+    const my = H - band + R(1.4 * u), ty = R(band - 4 * u);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${holes.join('')}
+      ${tri(side + 3 * u, ty)}<g transform="translate(${R(side + 6.5 * u)} ${ty})">${n1.svg}</g>
+      ${tri(side + 3 * u, my)}<g transform="translate(${R(side + 6.5 * u)} ${my})">${n2.svg}</g>
+      <rect x="${R(side + 6.5 * u + n2.width + u)}" y="${my}" width="${R(1.6 * u)}" height="${R(2.6 * u)}" fill="#e8963a"/></svg>`;
+    const { title } = await stampParts(u, { scale: 0.42 });
+    return { extend: { top: band, bottom: band, left: side, right: side, background: '#130f0c' }, layers: [
+      { input: Buffer.from(svg), top: 0, left: 0 },
+      { input: title.data, left: R(W - side - 3 * u - title.info.width), top: R(H - band + 1.2 * u) }] };
+  }
+  // y2k digicam
+  const d = seg7(dateDigits(when), 0, 0, 6 * u, '#ff9a3c'), dx = R(w - 5 * u - d.width), dy = R(h - 11 * u);
+  const L = 7 * u, cx = w / 2, cy = h / 2, bs = 9 * u, sw = Math.max(2, R(0.4 * u));
+  const br = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => `<path d="M${R(cx + a * bs)} ${R(cy + b * (bs - 3 * u))}V${R(cy + b * bs)}H${R(cx + a * (bs - 3 * u))}" fill="none" stroke="#fff" stroke-width="${sw}"/>`).join('');
+  const frames = seg7('26', 0, 0, 3.6 * u, '#fff', 0);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
+    <defs><radialGradient id="fl" cx=".22" cy=".18" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="vg" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-opacity="0"/><stop offset="1" stop-opacity=".45"/></radialGradient>
+      <filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="${(0.9 * u).toFixed(1)}"/></filter></defs>
+    <rect width="${w}" height="${h}" fill="url(#fl)"/><rect width="${w}" height="${h}" fill="url(#vg)"/>
+    <path d="M${R(4 * u)} ${R(4 * u)}l${R(3 * u)} ${R(1.8 * u)}l${-R(3 * u)} ${R(1.8 * u)}z" fill="#fff"/>
+    <path d="M${R(9.5 * u)} ${R(3.6 * u)}l${-R(1.6 * u)} ${R(2.4 * u)}h${R(1.3 * u)}l${-R(0.8 * u)} ${R(2.2 * u)}l${R(2.4 * u)} ${-R(3 * u)}h${-R(1.3 * u)}l${R(0.8 * u)} ${-R(1.6 * u)}z" fill="#fff"/>
+    <g transform="translate(${R(w - 20 * u - frames.width)} ${R(3.8 * u)})">${frames.svg}</g>
+    <rect x="${R(w - 15 * u)}" y="${R(4 * u)}" width="${R(8 * u)}" height="${R(3.8 * u)}" fill="none" stroke="#fff" stroke-width="${sw}"/>
+    <rect x="${R(w - 7 * u)}" y="${R(5.1 * u)}" width="${R(0.9 * u)}" height="${R(1.6 * u)}" fill="#fff"/>
+    ${[0, 1, 2].map((i) => `<rect x="${R(w - 14.2 * u + i * 2.5 * u)}" y="${R(4.7 * u)}" width="${R(2 * u)}" height="${R(2.4 * u)}" fill="#fff"/>`).join('')}
+    ${br}
+    <g transform="translate(${dx} ${dy})" filter="url(#glow)" opacity=".9">${seg7(dateDigits(when), 0, 0, 6 * u, '#ff6a1e').svg}</g>
+    <g transform="translate(${dx} ${dy})">${d.svg}</g></svg>`;
+  void L;
+  const { logo } = await stampParts(u, { scale: 0.55 });
+  return { layers: [{ input: Buffer.from(svg), top: 0, left: 0 }, { input: logo.data, left: R(4 * u), top: R(h - 4 * u - logo.info.height) }] };
+}
+
 async function addPhoto(name, { announce = true } = {}) {
   if (photos.has(name)) return;
+  if (!themes.photos[name]) { themes.photos[name] = announce ? themes.current : 'classic'; saveThemes(); }
   const key = 'add:' + name;
   if (pending.has(key)) return pending.get(key);
   const p = (async () => {
@@ -424,6 +533,15 @@ const adminServer = http.createServer(async (req, res) => {
       await fsp.rename(path.join(PHOTO_DIR, name), path.join(TRASH_DIR, `${Date.now()}_${name}`));
       removePhoto(name);
       return send(res, 200, { ok: true, movedTo: '.trash' });
+    }
+    if (p === '/api/theme') {
+      if (req.method === 'POST') {
+        const chunks = []; for await (const c of req) chunks.push(c);
+        const t = (JSON.parse(Buffer.concat(chunks).toString() || '{}').theme || '').toLowerCase();
+        if (!THEMES.includes(t)) return send(res, 400, { error: 'unknown theme' });
+        themes.current = t; saveThemes(); console.log('[theme]', t); broadcast('theme', { theme: t });
+      }
+      return send(res, 200, { theme: themes.current, themes: THEMES });
     }
     if (p === '/api/open-folder' && req.method === 'POST') {
       spawn('explorer.exe', [PHOTO_DIR], { detached: true, stdio: 'ignore' }).unref();
