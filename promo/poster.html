@@ -28,23 +28,28 @@
   .sub { font-weight: 800; font-size: 19mm; line-height: 1; margin-top: 1mm; letter-spacing: -.01em; }
   .tag { font-family: 'Playfair Display', serif; font-style: italic; font-size: 9mm; color: var(--ink2); margin-top: 4mm; }
 
-  .scan { flex: 1; display: grid; place-items: center; align-content: center; gap: 7mm; margin-top: 4mm; }
-  .qr { position: relative; width: 150mm; height: 150mm; background: #fff; padding: 11mm; }
+  .scan { flex: 1; display: grid; grid-template-columns: 1fr 128mm; gap: 12mm; align-items: center; margin-top: 6mm; }
+  .qrcol { display: grid; justify-items: center; gap: 6mm; }
+  .qr { position: relative; width: 128mm; height: 128mm; background: #fff; padding: 9mm; }
   .qr img { width: 100%; height: 100%; display: block; }
   .qr .q { position: absolute; width: 16mm; height: 16mm; border: 0 solid var(--red); }
   .qr .q1 { top: -6mm; left: -6mm; border-top-width: 1.6mm; border-left-width: 1.6mm; }
   .qr .q2 { top: -6mm; right: -6mm; border-top-width: 1.6mm; border-right-width: 1.6mm; }
   .qr .q3 { bottom: -6mm; left: -6mm; border-bottom-width: 1.6mm; border-left-width: 1.6mm; }
   .qr .q4 { bottom: -6mm; right: -6mm; border-bottom-width: 1.6mm; border-right-width: 1.6mm; }
-  .label { font-weight: 800; color: var(--red); text-transform: uppercase; letter-spacing: .3em; font-size: 7mm; text-align: center; }
-  .url { font-weight: 700; font-size: 7.5mm; letter-spacing: .02em; margin-top: -3mm; }
+  .label { font-weight: 800; color: var(--red); text-transform: uppercase; letter-spacing: .22em; font-size: 6mm; text-align: center; white-space: nowrap; }
+  .url { font-weight: 700; font-size: 7mm; letter-spacing: .02em; margin-top: 3mm; }
 
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8mm; border-top: .5mm solid var(--line); padding-top: 7mm; }
+  .steps { display: grid; gap: 9mm; border-left: .5mm solid var(--line); padding-left: 7mm; }
   .steps .n { font-family: Anton, Impact, sans-serif; color: var(--red); font-size: 12mm; line-height: 1; }
   .steps .t { font-family: 'Playfair Display', serif; font-size: 8mm; line-height: 1.2; margin-top: 2mm; }
   .steps .d { font-size: 4.2mm; color: var(--ink2); margin-top: 2mm; line-height: 1.45; }
 
-  .foot { display: flex; justify-content: space-between; font-size: 4.4mm; font-weight: 500; color: var(--ink2); margin-top: 9mm; }
+  .note { margin-top: 8mm; border-top: .5mm solid var(--line); padding-top: 6mm; text-align: center; font-size: 5.4mm; font-weight: 700; color: var(--ink); }
+  .note b { color: var(--red); }
+  .note small { display: block; font-size: 4.2mm; font-weight: 500; color: var(--ink2); margin-top: 1.5mm; }
+  .insta { display: flex; align-items: center; justify-content: center; gap: 4mm; margin-top: 6mm; font-weight: 800; font-size: 8mm; letter-spacing: .01em; }
+  .insta svg { width: 10mm; height: 10mm; }
 </style>
 </head>
 <body>
@@ -63,19 +68,23 @@
   <div class="tag">Strike a pose. Scan. Keep the shot.</div>
 
   <div class="scan">
-    <div class="label">Scan for your photos</div>
-    <div class="qr"><i class="q q1"></i><i class="q q2"></i><i class="q q3"></i><i class="q q4"></i><img src="assets/qr.svg" alt="QR code to the PhotoSummit gallery"></div>
-    <div class="url">photosummit26.vercel.app</div>
-  </div>
-
   <div class="steps">
     <div><div class="n">01</div><div class="t">Pose at the booth</div><div class="d">Your shot is framed and ready in seconds.</div></div>
     <div><div class="n">02</div><div class="t">Scan this code</div><div class="d">Opens the live gallery on your phone. No app needed.</div></div>
     <div><div class="n">03</div><div class="t">Save your photos</div><div class="d">High-quality or original files, one tap or all at once.</div></div>
   </div>
+  <div class="qrcol">
+    <div class="label">Scan for your photos</div>
+    <div class="qr"><i class="q q1"></i><i class="q q2"></i><i class="q q3"></i><i class="q q4"></i><img src="assets/qr.svg" alt="QR code to the PhotoSummit gallery"></div>
+    <div class="url">photosummit26.vercel.app</div>
+  </div>
+  </div>
 
-  <div class="foot">
-    <span>thephotographyclubvit</span><span>photography@vit.ac.in</span><span>@photographyclubvit</span>
+  <div class="note">⏱ Photos are <b>deleted after 1 hour</b>, so save yours soon.<small>Download your favourites to your phone before they’re gone.</small></div>
+
+  <div class="insta">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#f4f1ec" stroke-width="2"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.4" cy="6.6" r="1.1" fill="#f4f1ec" stroke="none"/></svg>
+    <span>photographyclubvit</span>
   </div>
 </div>
 </body>
