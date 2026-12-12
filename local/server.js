@@ -45,8 +45,17 @@ const SIZES = { thumb: { edge: 520, q: 72 }, web: { edge: 2560, q: 86 }, clean: 
 // off are saved as *_nf.jpg and skipped. FRAME=off (or legacy FRAME_TETHER=off) disables framing.
 const FRAME_TETHER = (process.env.FRAME || process.env.FRAME_TETHER) !== 'off';
 // Public site shows each photo for this long after it was taken (files stay on the laptop). 0 = forever.
-const PUBLIC_TTL_MS = Math.max(0, Number(process.env.PUBLIC_TTL_MIN ?? 60)) * 60e3;
-const isLive = (p) => !PUBLIC_TTL_MS || Date.now() - p.time < PUBLIC_TTL_MS;
+const PUBLIC_TTL_MS = Math.max(0, Number(process.env.PUBLIC_TTL_MIN ?? 0)) * 60e3;
+// photos hidden from the website only (file stays on the laptop): .cache/hidden.json = ["NAME.JPG", …]
+// re-read every few seconds, so editing the file needs no restart
+let hiddenSet = new Set(), hiddenM = 0;
+const HIDDEN_FILE = () => path.join(PHOTO_DIR, '.cache', 'hidden.json');
+function loadHidden() {
+  try { const st = fs.statSync(HIDDEN_FILE()); if (st.mtimeMs === hiddenM) return; hiddenM = st.mtimeMs;
+    hiddenSet = new Set(JSON.parse(fs.readFileSync(HIDDEN_FILE(), 'utf8'))); } catch { if (hiddenM) { hiddenSet = new Set(); hiddenM = 0; } }
+}
+loadHidden(); setInterval(loadHidden, 3000);
+const isLive = (p) => !hiddenSet.has(p.name) && (!PUBLIC_TTL_MS || Date.now() - p.time < PUBLIC_TTL_MS);
 const STAMP = {
   title: path.join(__dirname, 'stamp', 'title.png'),        // rendered at u = 100px
   subtitle: path.join(__dirname, 'stamp', 'subtitle.png'),
@@ -561,6 +570,58 @@ fs.watch(PHOTO_DIR, (evt, file) => {
   } else removePhoto(file);
 });
 setInterval(() => scan(true).catch(() => {}), 5000);   // safety net for missed fs events
+
+// ---------- RAW-only cameras ----------
+// If the camera saves only RAW (.ARW/.CR3/.NEF…), pull the JPEG preview embedded in the file and save it as
+// <name>_raw.jpg so the booth still works. In RAW+JPEG mode the camera JPEG wins and the preview copy is dropped.
+const RAW_EXT = new Set(['.arw', '.cr2', '.cr3', '.nef', '.raf', '.dng', '.orf', '.rw2']);
+const rawDone = new Set(), rawBusy = new Set();
+let rawWarned = false;
+async function convertRaw(file) {
+  if (rawDone.has(file)) return;
+  const src = path.join(PHOTO_DIR, file), base = file.slice(0, -path.extname(file).length);
+  if (rawBusy.has(file)) return; rawBusy.add(file);
+  try {   // wait only until the file stops growing (polls every 150 ms)
+    let prev = -1;
+    for (let k = 0; k < 80; k++) {
+      const st = await fsp.stat(src).catch(() => null); if (!st) return;
+      if (st.size > 0 && st.size === prev) break; prev = st.size;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  } finally { rawBusy.delete(file); }
+  const names = await fsp.readdir(PHOTO_DIR);
+  if (names.some((n) => n !== file && isImage(n) && n.slice(0, -path.extname(n).length).toLowerCase().replace(/_raw$/, '') === base.toLowerCase())) { rawDone.add(file); return; }
+  rawDone.add(file);
+  try {
+    const buf = await fsp.readFile(src), soi = Buffer.from([0xff, 0xd8, 0xff]);
+    let best = null;
+    // previews sit near the start of the file; stop at the first big one instead of scanning 50 MB
+    const lim = Math.min(buf.length, 16 << 20);
+    for (let i = buf.indexOf(soi); i >= 0 && i < lim; i = buf.indexOf(soi, i + 3)) {
+      const m = await sharp(buf.subarray(i)).metadata().catch(() => null);
+      if (m && m.format === 'jpeg' && (!best || m.width * m.height > best.px)) best = { i, px: m.width * m.height, w: m.width, h: m.height };
+      if (best && best.w >= 1500) break;
+    }
+    if (!best || best.w < 800) { console.warn(`[raw] ${file}: no usable preview inside. Set the camera to JPEG or RAW+JPEG.`); return; }
+    await sharp(buf.subarray(best.i)).rotate().jpeg({ quality: 95 }).toFile(path.join(PHOTO_DIR, `${base}_raw.jpg`));
+    if (!rawWarned) { rawWarned = true; console.warn(`[raw] Camera is saving RAW only, so the booth uses the ${best.w}x${best.h} preview. For full quality set the camera to JPEG (or RAW+JPEG).`); }
+  } catch (e) { console.warn('[raw]', file, e.message); }
+}
+const isRaw = (n) => !n.startsWith('.') && RAW_EXT.has(path.extname(n).toLowerCase());
+fs.watch(PHOTO_DIR, (evt, file) => {
+  if (!file) return;
+  if (isRaw(file)) {
+    // flash the dashboard the instant the camera starts writing, not after the 50 MB RAW lands
+    const jn = `${file.slice(0, -path.extname(file).length)}_raw.jpg`;
+    if (!photos.has(jn) && !announced.has(jn) && !rawDone.has(file)) { announced.add(jn); broadcast('incoming', { name: jn }); }
+    return void convertRaw(file).catch(() => {});
+  }
+  if (isImage(file) && !/_raw\.jpg$/i.test(file)) {
+    const dup = path.join(PHOTO_DIR, `${file.slice(0, -path.extname(file).length)}_raw.jpg`);
+    setTimeout(() => fsp.unlink(dup).catch(() => {}), 1500);
+  }
+});
+setInterval(() => fsp.readdir(PHOTO_DIR).then((ns) => ns.filter(isRaw).forEach((n) => convertRaw(n).catch(() => {}))).catch(() => {}), 5000);
 
 (async () => {
   console.log(`Loading photos from ${PHOTO_DIR} …`);

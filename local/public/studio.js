@@ -99,7 +99,7 @@
   // ---------- assets ----------
   const imgCache = new Map();
   function loadImg(url) {
-    if (!imgCache.has(url)) imgCache.set(url, new Promise((res, rej) => { const i = new Image(); i.decoding = 'async'; i.onload = () => res(i); i.onerror = rej; i.src = url; }));
+    if (!imgCache.has(url)) imgCache.set(url, new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.decoding = 'async'; i.onload = () => res(i); i.onerror = rej; i.src = url; }));
     return imgCache.get(url);
   }
   const procCache = new Map();

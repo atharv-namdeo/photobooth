@@ -481,7 +481,8 @@ function setLatest(p, hot) {
 // shows the thumbnail as soon as it exists and sharpens to the full copy. The live view stays visible.
 let pipTimer, flashed = new Set();
 function flashNow(name) {
-  if (flashed.has(name)) return; flashed.add(name);
+  const key = name.replace(/\.[^.]+$/, '').replace(/_raw$/i, '').toLowerCase();   // RAW+JPEG pair = one flash
+  if (flashed.has(key)) return; flashed.add(key);
   shutterSound();
   $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
 }
