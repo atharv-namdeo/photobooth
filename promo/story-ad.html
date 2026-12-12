@@ -118,7 +118,7 @@
   <!-- A: viewfinder + countdown -->
   <div class="a" id="vfTop"><span><b>●</b> LIVE VIEW</span><span>1/200 · f/2.8 · ISO 400</span></div>
   <div class="a" id="vf">
-    <img id="vfImg" src="assets/ad/c58.jpg" alt="">
+    <img id="vfImg" src="assets/ad/cr19.jpg" alt="">
     <div class="grid3"></div>
     <div class="a" id="focus"></div>
     <div id="vfBrk"><i style="left:22px;top:22px;border-top-width:5px;border-left-width:5px"></i><i style="right:22px;top:22px;border-top-width:5px;border-right-width:5px"></i><i style="left:22px;bottom:22px;border-bottom-width:5px;border-left-width:5px"></i><i style="right:22px;bottom:22px;border-bottom-width:5px;border-right-width:5px"></i></div>
@@ -130,9 +130,9 @@
   <div class="a kick" id="getReady" style="color:var(--ink2)">Strike a pose</div>
 
   <!-- B: developed polaroids -->
-  <div class="a pol" id="p2"><img src="assets/ad/f48.jpg" alt=""><div class="cap">No. <b>TPC</b>048</div><div class="hand">besties ✦</div></div>
-  <div class="a pol" id="p3"><img src="assets/ad/f55.jpg" alt=""><div class="cap">No. <b>TPC</b>055</div><div class="hand">chill mode</div></div>
-  <div class="a pol" id="p1"><img id="p1img" src="assets/ad/f58.jpg" alt=""><div class="cap">No. <b>TPC</b>058</div><div class="hand">main character ✦</div></div>
+  <div class="a pol" id="p2"><img src="assets/ad/fr20.jpg" alt=""><div class="cap">No. <b>TPC</b>048</div><div class="hand">the crew ✦</div></div>
+  <div class="a pol" id="p3"><img src="assets/ad/fr21.jpg" alt=""><div class="cap">No. <b>TPC</b>055</div><div class="hand">night out</div></div>
+  <div class="a pol" id="p1"><img id="p1img" src="assets/ad/fr19.jpg" alt=""><div class="cap">No. <b>TPC</b>058</div><div class="hand">main character ✦</div></div>
   <div class="a line1 anton" id="bL1">STRIKE A POSE.</div>
   <div class="a line1 anton" id="bL2" style="top:398px;color:var(--red)">KEEP THE SHOT.</div>
   <div class="a" id="sticker">Live photo booth</div>
@@ -194,8 +194,8 @@ function put(el, { o = 1, x = 0, y = 0, s = 1, r = 0, extra = '' } = {}) {
 const win = (t, a, b, fi = .3, fo = .3) => Math.min(k(t, a, a + fi), 1 - k(t, b - fo, b));
 
 // phone gallery tiles
-const TH = [58, 48, 55, 44, 49, 33, 47, 31, 32, 57];
-$('tiles').innerHTML = TH.map((n) => `<div class="tile"><img src="assets/ad/t${n}.jpg" alt=""><div class="ring"></div><div class="chk">✓</div><div class="no">No. <b>TPC</b>0${n}</div></div>`).join('');
+const TH = [[58,'r19'], [48,'r20'], [55,'r21'], [44,'r20b'], [49,'r21b'], [33,'r19b'], [47,'r20c'], [31,'r21c'], [32,'r19c'], [57,'r20d']];
+$('tiles').innerHTML = TH.map(([n, k]) => `<div class="tile"><img src="assets/ad/t${k}.jpg" alt=""><div class="ring"></div><div class="chk">✓</div><div class="no">No. <b>TPC</b>0${n}</div></div>`).join('');
 const tiles = [...document.querySelectorAll('.tile')];
 
 function render(t) {

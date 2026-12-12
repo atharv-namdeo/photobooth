@@ -3,3 +3,8 @@ node_modules/
 .env*
 .vercel
 photos/
+
+# real photos of people stay on the laptop only (not in this public repo)
+promo/assets/ad/
+promo/assets/sample-shot.jpg
+promo/PhotoSummit26_Booth_Ad.mp4
