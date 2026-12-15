@@ -38,7 +38,7 @@ One USB cable runs either webcam mode **or** PC Remote, not both. For a live vie
 
 ## Setup on another laptop
 1. Install **Node.js 20+** and **cloudflared**: `winget install Cloudflare.cloudflared`
-2. `git clone https://github.com/atharv-namdeo/photobooth` and copy `.env` (holds `SITE_URL` and `BOOTH_KEY`) from the main laptop.
+2. `git clone https://github.com/atharv-namdeo/photobooth` and copy `.env` (holds `SITE_URL` and `BOOTH_KEY`) from the main laptop, or create it from `.env.example`.
 3. Run `start.bat`.
 
 ## .env
